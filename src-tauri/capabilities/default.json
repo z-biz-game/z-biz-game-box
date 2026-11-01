@@ -1,0 +1,33 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "主窗口 + 游戏窗口能力。fs/shell 权限只覆盖本机应用数据目录与本组织仓自带脚本，下载源限本组织命名空间。",
+  "windows": ["main", "game-*"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:webview:allow-create-webview-window",
+    "core:webview:allow-internal-toggle-devtools",
+    "dialog:default",
+    "fs:allow-mkdir",
+    "fs:allow-write-file",
+    "fs:allow-read-dir",
+    "fs:allow-read-text-file",
+    "fs:allow-exists",
+    "fs:allow-remove",
+    {
+      "identifier": "fs:scope",
+      "allow": [{ "path": "$APPDATA/**" }, { "path": "$APPDATA" }]
+    },
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [{ "name": "/bin/bash", "cmd": "/bin/bash", "args": true }]
+    },
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "https://**" }, { "url": "http://**" }]
+    },
+    "opener:default"
+  ]
+}

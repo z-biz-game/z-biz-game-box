@@ -1,0 +1,29 @@
+[package]
+name = "z-biz-game-box"
+version = "0.1.0"
+description = "游戏盒子 —— 桌面游戏库"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "z_biz_game_box_lib"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[build-dependencies]
+# Tauri 系依赖钉 ~（不是 caret）：NPM 侧 @tauri-apps/* 与 Rust crate 的 minor 必须对得上，
+# caret 会让 cargo 把 crate 顶到新 minor 而前端还钉在旧 minor —— 错配时 tauri-cli 直接拒绝 build。
+tauri-build = { version = "~2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "~2.12.5", features = [] }
+tauri-plugin-shell = "~2.3.5"
+tauri-plugin-dialog = "~2.7.2"
+tauri-plugin-fs = "~2.5.1"
+tauri-plugin-http = { version = "~2.5.9", features = ["unsafe-headers"] }
+tauri-plugin-opener = "~2.5.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 下载走 GitHub codeload 的 zip：reqwest blocking + zip crate。
+# 不用 tauri-plugin-http 是因为要落盘解压，字节流留在 Rust 侧更省一次 IPC 往返。
+reqwest = { version = "0.12", features = ["json", "blocking"] }
+zip = "2.6"
