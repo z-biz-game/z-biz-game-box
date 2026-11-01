@@ -1,0 +1,133 @@
+name: Build & Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  # prepare-release：**独占**创建本次 tag 的 Release。
+  # tauri-action 的「查不到就建 release」不是原子的：四条矩阵腿并发时会有两条
+  # 同时「查不到」⇒ 各建一个 Release，资产分散在两边（z-biz-tool-box history
+  # v0.1.0 首发实测）。所以先由这个单线程 job 把 Release 建好（幂等），
+  # 四条腿只拿 release id 上传资产。
+  prepare-release:
+    name: Prepare release
+    runs-on: ubuntu-22.04
+    outputs:
+      release-id: ${{ steps.rel.outputs.id }}
+    steps:
+      - name: Create or reuse the release for this tag
+        id: rel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          TAG="${{ github.ref_name }}"
+
+          # 找这个 tag 已有的**正式** release。不能用 releases/tags/$TAG：
+          # 它对 draft 的处理特殊，tag 已被占用时会指向别的 release。
+          EXISTING=$(gh api "repos/$REPO/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\" and .draft == false) | .id" | head -1)
+
+          if [ -n "$EXISTING" ]; then
+            echo "复用已有 release id=${EXISTING}（tag ${TAG}）"
+            echo "id=${EXISTING}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 清理这个 tag 下的残留 draft（并发竞态的产物）。
+          STALE=$(gh api "repos/$REPO/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\" and .draft == true) | .id" || true)
+          for id in $STALE; do
+            echo "清理残留 draft release id=${id}"
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+          done
+
+          # 布尔值必须 -F（-f 会当字符串，422）；续行反斜杠后不能跟注释行。
+          NEW_ID=$(gh api -X POST "repos/$REPO/releases" \
+            -f tag_name="$TAG" \
+            -f name="游戏盒子 $TAG" \
+            -f body="桌面可玩的游戏一键下载到本机。改动见同版本号 commit。" \
+            -F draft=false -F prerelease=false \
+            --jq .id)
+          echo "新建 release id=${NEW_ID}（tag ${TAG}）"
+          echo "id=${NEW_ID}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+            label: macOS-ARM
+          - platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+            label: macOS-Intel
+          - platform: ubuntu-22.04
+            args: ""
+            label: Linux
+          - platform: windows-latest
+            args: ""
+            label: Windows
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      # GitHub 的新 token 格式会写坏 dtolnay/rust-toolchain 落的 cargo config，
+      # 后续 cargo 报 "Unexpected character at row 2, col 24"。删掉让它重生。
+      - name: Reset broken cargo config
+        shell: bash
+        run: rm -f "$HOME/.cargo/config.toml" "$USERPROFILE/.cargo/config.toml"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev
+
+      - name: Install npm dependencies
+        run: npm install
+
+      - name: Build Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # 只拿 prepare-release 建好的 release id 上传，绝不让 tauri-action 自己建。
+          releaseId: ${{ needs.prepare-release.outputs.release-id }}
+          args: ${{ matrix.args }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.label }}
+          path: |
+            src-tauri/target/release/bundle/**/*.dmg
+            src-tauri/target/release/bundle/**/*.app
+            src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.AppImage
+            src-tauri/target/release/bundle/**/*.msi
+            src-tauri/target/*/release/bundle/**/*.dmg
+            src-tauri/target/*/release/bundle/**/*.app

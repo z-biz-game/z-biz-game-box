@@ -1,0 +1,25 @@
+name: Rust check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-check:
+    # node 门抓不到 Rust 侧的编译错；把 check 放在 push 上，
+    # 免得问题拖到打 tag 的多平台发布才第一次红。
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: cargo check --manifest-path src-tauri/Cargo.toml
