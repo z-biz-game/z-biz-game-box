@@ -1,0 +1,145 @@
+import { Alert, Button, Empty, Spin, Tabs, Tag } from "antd";
+
+import { GameEntryCard } from "./components/GameEntryCard";
+import { useBox } from "./store";
+import type { GameEntry } from "./types";
+
+interface Props {
+  onInstall: (g: GameEntry) => void;
+  onLaunch: (g: GameEntry) => void;
+  onUninstall: (g: GameEntry) => void;
+  onOpenOnline: (g: GameEntry) => void;
+}
+
+export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
+  const { catalog, installed, progress, loading, error } = useBox();
+
+  if (loading) {
+    return (
+      <div className="loading">
+        <Spin size="large" />
+        <p>正在摆开今天的头版…</p>
+      </div>
+    );
+  }
+
+  if (error || !catalog) {
+    return (
+      <div className="loading">
+        <Alert type="error" message={error ?? "目录加载失败"} showIcon />
+      </div>
+    );
+  }
+
+  const desktop = catalog.games.filter((g) => g.platform === "desktop");
+  const ios = catalog.games.filter((g) => g.platform === "ios");
+  const installedCount = Object.keys(installed).length;
+  const featured = desktop.find((g) => g.featured) ?? desktop[0];
+  const rest = desktop.filter((g) => g.id !== featured?.id);
+
+  const renderEntries = (list: GameEntry[]) =>
+    list.map((g, i) => (
+      <GameEntryCard
+        key={g.id}
+        game={g}
+        index={i + 1}
+        installed={installed[g.id]}
+        progress={progress[g.id]}
+        onInstall={onInstall}
+        onLaunch={onLaunch}
+        onUninstall={onUninstall}
+        onOpenOnline={onOpenOnline}
+        busy={Boolean(progress[g.id] && progress[g.id].phase !== "完成")}
+      />
+    ));
+
+  return (
+    <div className="paper">
+      <header className="masthead">
+        <div className="masthead__kicker">z-biz-game · 桌面游戏库</div>
+        <h1 className="masthead__title">游戏盒子</h1>
+        <div className="masthead__en">GAME BOX</div>
+        <div className="masthead__rule" />
+        <div className="masthead__meta">
+          <span>第 {catalog.counts.total} 号 · 目录生成于 {catalog.generated_at.slice(0, 10)}</span>
+          <span>本机已装 {installedCount} 款 · 可下载 {catalog.counts.desktop} 款 · iOS {catalog.counts.ios} 款</span>
+        </div>
+      </header>
+
+      <Tabs
+        defaultActiveKey="front"
+        className="tabs"
+        items={[
+          {
+            key: "front",
+            label: "头版",
+            children: (
+              <>
+                {featured && (
+                  <section className="lead">
+                    <div className="lead__body">
+                      <Tag bordered={false} color="volcano">
+                        今日头条
+                      </Tag>
+                      <h2 className="lead__title">{featured.display_name}</h2>
+                      <p className="lead__summary">{featured.summary}</p>
+                      <div className="lead__meta">
+                        {featured.group_label} · {(featured.size_kb / 1024).toFixed(1)} MB
+                      </div>
+                      <div className="lead__actions">
+                        {installed[featured.id] ? (
+                          <Button type="primary" onClick={() => onLaunch(featured)}>
+                            开始游戏
+                          </Button>
+                        ) : (
+                          <Button type="primary" onClick={() => onInstall(featured)}>
+                            下载到本机
+                          </Button>
+                        )}
+                        <Button onClick={() => onOpenOnline(featured)}>在线试玩</Button>
+                      </div>
+                      {progress[featured.id] && (
+                        <div className="lead__progress">
+                          {progress[featured.id].phase} {progress[featured.id].pct}%
+                        </div>
+                      )}
+                    </div>
+                    {featured.icon_url && (
+                      <img className="lead__icon" src={featured.icon_url} alt={featured.display_name} />
+                    )}
+                  </section>
+                )}
+                <section className="columns">{renderEntries(rest)}</section>
+              </>
+            ),
+          },
+          {
+            key: "library",
+            label: `我的库（${installedCount}）`,
+            children:
+              installedCount === 0 ? (
+                <Empty description="本机还没装任何游戏 —— 去头版挑一款下载" />
+              ) : (
+                <section className="columns">
+                  {renderEntries(desktop.filter((g) => installed[g.id]))}
+                </section>
+              ),
+          },
+          {
+            key: "ios",
+            label: `iOS 区（${ios.length}）`,
+            children: (
+              <>
+                <p className="ios-note">
+                  iOS 专属游戏与套件没有出模拟器包，桌面上跑不起来 —— 这一区只做陈列与取用，
+                  点仓库链接在设备上继续。
+                </p>
+                <section className="columns">{renderEntries(ios)}</section>
+              </>
+            ),
+          },
+        ]}
+      />
+    </div>
+  );
+}

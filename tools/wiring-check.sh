@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# 本地单入口的第一道门：结构与接线自检。CI（ci.yml）与 `npm run ci` 调的是同一条脚本。
+# 每条检查都要能红 —— 判据写在断言里，不靠打印表态。
+set -u
+cd "$(dirname "$0")/.."
+FAIL=0
+
+die() { echo "WIRING FAIL :: $1" >&2; FAIL=1; }
+
+# 1. package.json / tauri.conf.json / Cargo.toml 三处版本一致（发版漂移的唯一来源）
+PKG_VERSION=$(python3 -c "import json;print(json.load(open('package.json'))['version'])")
+CONF_VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+CARGO_VERSION=$(python3 -c "
+import re
+t=open('src-tauri/Cargo.toml').read()
+m=re.search(r'^version = \"([^\"]+)\"', t, re.M)
+print(m.group(1) if m else '')")
+[ "$PKG_VERSION" = "$CONF_VERSION" ] || die "版本漂移 package.json=$PKG_VERSION tauri.conf.json=$CONF_VERSION"
+[ "$PKG_VERSION" = "$CARGO_VERSION" ] || die "版本漂移 package.json=$PKG_VERSION Cargo.toml=$CARGO_VERSION"
+
+# 2. catalog.json 存在且是合法 JSON，桌面游戏数与 ios 数是正数
+python3 - <<'PY' || die "catalog.json 结构不合法"
+import json, sys
+c = json.load(open("public/catalog.json"))
+assert c["counts"]["desktop"] > 0, "桌面游戏数为 0"
+assert c["counts"]["desktop"] + c["counts"]["ios"] == c["counts"]["total"]
+ids = [g["id"] for g in c["games"]]
+assert len(ids) == len(set(ids)), "目录里有重复 id"
+PY
+
+# 2b. node --test 的 glob 必须真展开出测试文件（目录形态在 node 22 runner 上是空跑）
+TEST_FILES=$(ls tests/*.test.ts 2>/dev/null | wc -l | tr -d ' ')
+[ "$TEST_FILES" -ge 1 ] || die "tests/*.test.ts 展开数为 0 —— node --test 会空跑"
+
+# 3. capabilities 覆盖安装管线要用的权限（缺一条，安装就在运行期静默失败）
+for perm in "install_game" "uninstall_game" "list_installed" "serve_dir" "games_root"; do
+  grep -q "$perm" src-tauri/src/lib.rs || die "lib.rs 没接 $perm 命令"
+done
+python3 - <<'PY' || die "capabilities 缺关键权限"
+import json, sys
+cap = json.load(open("src-tauri/capabilities/default.json"))
+perms = json.dumps(cap)
+for need in ["core:webview:allow-create-webview-window", "shell:allow-execute", "http:default", "fs:scope"]:
+    assert need in perms, f"capabilities 缺 {need}"
+assert "game-" in json.dumps(cap["windows"]), "游戏窗口 label 前缀没进 capability"
+PY
+
+# 4. install_game 的 Rust 侧必须有白名单判（只装目录里的仓），且下载 URL 锁 codeload + 本组织
+grep -q 'allowed.iter().any' src-tauri/src/install.rs || die "install.rs 丢了白名单判断"
+grep -q 'codeload.github.com/z-biz-game/' src-tauri/src/install.rs || die "下载源没锁本组织 codeload"
+
+# 5. 前端把整份目录当白名单传下去
+grep -q 'allowlistOf(catalog)' src/Box.tsx || die "Box.tsx 没把目录白名单传给安装命令"
+
+# 6. CI 存在，且 ci.yml 调的就是本地这条 npm run ci（CI 独有的门必须镜像到本地）
+[ -f .github/workflows/ci.yml ] || die "缺 .github/workflows/ci.yml"
+grep -q "npm run ci" .github/workflows/ci.yml || die "ci.yml 没有跑 npm run ci"
+grep -q "tools/wiring-check.sh" package.json || die "package.json 的 ci 没接 wiring-check"
+
+# 7. tauri.conf.json 的 frontendDist 与 devUrl 和 vite 配置对得上
+python3 - <<'PY' || die "tauri.conf 与 vite 配置不一致"
+import json
+conf = json.load(open("src-tauri/tauri.conf.json"))
+assert conf["build"]["devUrl"] == "http://localhost:5287", conf["build"]["devUrl"]
+assert conf["build"]["frontendDist"] == "../dist"
+vite = open("vite.config.ts").read()
+assert "port: 5287" in vite, "vite 端口与 devUrl 不一致"
+assert not conf["bundle"]["createUpdaterArtifacts"], "本仓没有签名私钥，不能开 updater 产物"
+PY
+
+if [ "$FAIL" -eq 0 ]; then
+  echo "WIRING OK :: 7 组判据全过"
+fi
+exit "$FAIL"
