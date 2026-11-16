@@ -33,6 +33,9 @@ export function GameEntryCard({
 }: Props) {
   const stale = installed && game.head && installed.head !== game.head;
   const downloading = progress && progress.phase !== "完成";
+  // 手机端仓没有网页产物（没有 index.html），"下载到本机"装不出可玩的东西：
+  // 装管线会把空目录当站点装好，点开是白屏。这一区只给仓库链接。
+  const downloadable = game.platform === "desktop";
 
   return (
     <article className="entry">
@@ -61,14 +64,16 @@ export function GameEntryCard({
             >
               开始游戏
             </Button>
-            <Button
-              size="small"
-              icon={<CloudDownloadOutlined />}
-              onClick={() => onInstall(game)}
-              disabled={busy}
-            >
-              更新
-            </Button>
+            {downloadable && (
+              <Button
+                size="small"
+                icon={<CloudDownloadOutlined />}
+                onClick={() => onInstall(game)}
+                disabled={busy}
+              >
+                更新
+              </Button>
+            )}
             <Button
               size="small"
               danger
@@ -81,22 +86,24 @@ export function GameEntryCard({
           </>
         ) : (
           <>
-            <Button
-              size="small"
-              type="primary"
-              icon={<CloudDownloadOutlined />}
-              onClick={() => onInstall(game)}
-              disabled={busy}
-            >
-              下载到本机
-            </Button>
+            {downloadable && (
+              <Button
+                size="small"
+                type="primary"
+                icon={<CloudDownloadOutlined />}
+                onClick={() => onInstall(game)}
+                disabled={busy}
+              >
+                下载到本机
+              </Button>
+            )}
             <Button
               size="small"
               icon={<LinkOutlined />}
               onClick={() => onOpenOnline(game)}
               disabled={busy}
             >
-              在线试玩
+              {downloadable ? "在线试玩" : "仓库链接"}
             </Button>
           </>
         )}

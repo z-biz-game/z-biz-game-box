@@ -16,12 +16,12 @@ const CATALOG_PATH = new URL("../public/catalog.json", import.meta.url);
 const catalog: Catalog = JSON.parse(readFileSync(CATALOG_PATH, "utf8"));
 
 describe("catalog.json（头版的数据源）", () => {
-  it("计数自洽：counts 与 games 数组一致，总数等于桌面 + iOS", () => {
+  it("计数自洽：counts 与 games 数组一致，总数等于桌面 + 手机端", () => {
     assert.equal(catalog.games.length, catalog.counts.total);
     assert.equal(
-      catalog.counts.desktop + catalog.counts.ios,
+      catalog.counts.desktop + catalog.counts.mobile,
       catalog.counts.total,
-      "total 必须拆得干净：desktop + ios = total",
+      "total 必须拆得干净：desktop + mobile = total",
     );
     assert.equal(
       catalog.games.filter((g) => g.platform === "desktop").length,
@@ -70,9 +70,21 @@ describe("catalog.json（头版的数据源）", () => {
     assert.equal(counted, catalog.games.length, "分组的 count 加起来不等于游戏总数");
   });
 
-  it("平台只由仓名后缀决定：-cos 桌面，其余 iOS", () => {
+  it("平台由仓库结构决定：网页形态有 Pages 站点，手机形态只给仓库链接", () => {
     for (const g of catalog.games) {
-      assert.equal(g.platform, platformOf(g.id), `${g.id} 平台判定与仓名矛盾`);
+      assert.equal(g.platform, platformOf(catalog.games, g.id), `${g.id} 平台字段与目录不一致`);
+      if (g.platform === "desktop") {
+        assert.ok(
+          g.pages_url.startsWith("https://z-biz-game.github.io/"),
+          `${g.id} 是网页形态却没有 Pages 站点：${g.pages_url}`,
+        );
+      } else {
+        assert.ok(
+          !g.pages_url.includes("github.io"),
+          `${g.id} 是手机形态却被指到 Pages 站点：${g.pages_url}`,
+        );
+        assert.equal(g.icon_url, "", `${g.id} 是手机形态，不该有网页图标`);
+      }
     }
   });
 });
@@ -113,18 +125,18 @@ describe("头条与版本判定", () => {
     ...over,
   });
 
-  it("头条优先取 featured 标记，否则取第一个桌面游戏；iOS 永不当头条", () => {
+  it("头条优先取 featured 标记，否则取第一个桌面游戏；手机端永不当头条", () => {
     const games = [
       g({ id: "z-biz-game-a-cos" }),
       g({ id: "z-biz-game-b-cos", featured: true }),
-      g({ id: "z-biz-game-c-ios", platform: "ios" }),
+      g({ id: "z-biz-game-c-cos", platform: "mobile" }),
     ];
     assert.equal(pickFeatured(games)?.id, "z-biz-game-b-cos");
     assert.equal(pickFeatured([g({ id: "z-biz-game-a-cos" })])?.id, "z-biz-game-a-cos");
     assert.equal(
-      pickFeatured([g({ id: "z-biz-game-c-ios", platform: "ios" })]),
+      pickFeatured([g({ id: "z-biz-game-c-cos", platform: "mobile" })]),
       undefined,
-      "只有 iOS 游戏时不能推出头条",
+      "只有手机端游戏时不能推出头条",
     );
   });
 

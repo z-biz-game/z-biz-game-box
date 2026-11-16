@@ -1,8 +1,10 @@
 import type { Catalog, CatalogGroup, GameEntry, InstallRecord, Platform } from "./types";
 
-/** 只有 -cos 结尾的仓是网页/Electron 游戏，能在桌面盒子里下载并开玩。 */
-export function platformOf(name: string): Platform {
-  return name.endsWith("-cos") ? "desktop" : "ios";
+/** 平台判定的事实源是目录生成器（按仓库结构判：网页形态 / 手机形态）。
+ *  前端只读目录里的结论，不再从仓名猜 —— `-cos` 现在表达「跨端项目」这一族，
+ *  手机端的仓也带 -cos，按后缀判会把手机端仓当成可下载的网页游戏。 */
+export function platformOf(games: GameEntry[], id: string): Platform {
+  return games.find((g) => g.id === id)?.platform ?? "desktop";
 }
 
 /**

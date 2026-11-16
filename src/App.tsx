@@ -32,7 +32,7 @@ export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
   }
 
   const desktop = catalog.games.filter((g) => g.platform === "desktop");
-  const ios = catalog.games.filter((g) => g.platform === "ios");
+  const mobile = catalog.games.filter((g) => g.platform === "mobile");
   const installedCount = Object.keys(installed).length;
   const featured = desktop.find((g) => g.featured) ?? desktop[0];
   const rest = desktop.filter((g) => g.id !== featured?.id);
@@ -62,7 +62,7 @@ export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
         <div className="masthead__rule" />
         <div className="masthead__meta">
           <span>第 {catalog.counts.total} 号 · 目录生成于 {catalog.generated_at.slice(0, 10)}</span>
-          <span>本机已装 {installedCount} 款 · 可下载 {catalog.counts.desktop} 款 · iOS {catalog.counts.ios} 款</span>
+          <span>本机已装 {installedCount} 款 · 可下载 {catalog.counts.desktop} 款 · 手机端 {catalog.counts.mobile} 款</span>
         </div>
       </header>
 
@@ -126,15 +126,15 @@ export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
               ),
           },
           {
-            key: "ios",
-            label: `iOS 区（${ios.length}）`,
+            key: "mobile",
+            label: `手机端区（${mobile.length}）`,
             children: (
               <>
                 <p className="ios-note">
-                  iOS 专属游戏与套件没有出模拟器包，桌面上跑不起来 —— 这一区只做陈列与取用，
-                  点仓库链接在设备上继续。
+                  手机端（iOS / Android）游戏与套件没有出桌面包，桌面上跑不起来 ——
+                  这一区只做陈列与取用，点仓库链接在设备上继续。
                 </p>
-                <section className="columns">{renderEntries(ios)}</section>
+                <section className="columns">{renderEntries(mobile)}</section>
               </>
             ),
           },

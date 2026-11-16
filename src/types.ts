@@ -1,4 +1,4 @@
-export type Platform = "desktop" | "ios";
+export type Platform = "desktop" | "mobile";
 
 export interface GameEntry {
   id: string;
@@ -26,7 +26,7 @@ export interface Catalog {
   generated_at: string;
   source: string;
   org: string;
-  counts: { total: number; desktop: number; ios: number };
+  counts: { total: number; desktop: number; mobile: number };
   groups: CatalogGroup[];
   games: GameEntry[];
 }

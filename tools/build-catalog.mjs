@@ -2,8 +2,9 @@
 // 生成 public/catalog.json —— 盒子头版的数据源。
 //
 // 事实源是 lead 仓的 manifest.json（组织唯一真源），目录里的仓就是本机的游戏本体：
-//   - 平台：仓名以 -cos 结尾 ⇒ 网页/Electron 游戏，桌面可下载可玩；
-//     其余是 SwiftUI 的 iOS 仓，桌面跑不起来，进 iOS 区。
+//   - 平台：按**仓库结构**判（网页形态 = 仓里有 index.html；手机形态 = 仓里有
+//     project.yml / src/*.swift），不按仓名后缀 —— `-cos` 现在表达「跨端项目」
+//     这一族，手机端的仓也带 -cos，后缀不再代表形态。
 //   - 简介：取仓内 README 的第一段正文（跳过标题 / 徽章 / 表格 / 代码块 / 注释）。
 //   - 图标：仓内 icons/ 下的位图，URL 指向该仓的 Pages（线上就是那份字节）。
 //   - 体积：本地目录实测（去掉 node_modules / .git / _scratch 这些非出货内容）。
@@ -25,6 +26,14 @@ const LEAD_MANIFEST = join(WORKSPACE, "z-biz-game-lead", "001_项目认知", "ma
 const OUT = join(ROOT, "public", "catalog.json");
 
 const verifyIcons = process.argv.includes("--verify-icons");
+
+/** manifest 的仓名 → 本地目录；本地没有这个仓（没 clone / 已退役）就返回原样路径。 */
+function resolveRepoDir(id) {
+  const direct = join(WORKSPACE, id);
+  if (existsSync(direct)) return direct;
+  const prefixed = join(WORKSPACE, `z-biz-game-${id}`);
+  return existsSync(prefixed) ? prefixed : direct;
+}
 
 const FEATURED = [
   "z-biz-game-deduction-room-cos",
@@ -142,15 +151,23 @@ async function main() {
   const games = [];
 
   for (const repo of manifest.repositories) {
+    // 组织自己的工具仓（lead 是治理台账、box 是这个盒子本身）不是游戏产品，
+    // 列进目录会让人去"下载"它们。
+    if (repo.is_game === false) continue;
     const id = repo.name;
-    const repoDir = join(WORKSPACE, id);
-    const platform = id.endsWith("-cos") ? "desktop" : "ios";
+    // manifest 的 name 是远端 slug，本地目录可能带 `z-biz-game-` 前缀
+    // （pentapack-cos 的目录叫 z-biz-game-pentapack-cos）——找不到就当没 clone。
+    const repoDir = resolveRepoDir(id);
+    // 平台按 manifest 的语言字段判（那是扫描器按**内容**算出来的，不是名字猜的）：
+    // Swift = 手机端形态，其余是网页形态。
+    const isSwift = (repo.language || "") === "Swift";
+    const platform = isSwift ? "mobile" : "desktop";
     const pagesUrl =
       platform === "desktop" ? `https://z-biz-game.github.io/${id}/` : repo.remote ?? "";
     const iconRel = platform === "desktop" ? pickIcon(repoDir) : "";
     const summary =
       readSummary(repoDir) ||
-      (platform === "desktop" ? "本组织出品的网页游戏" : "本组织出品的 iOS 游戏");
+      (platform === "desktop" ? "本组织出品的网页游戏" : "本组织出品的手机端游戏");
 
     games.push({
       id,
@@ -184,7 +201,7 @@ async function main() {
   const counts = {
     total: games.length,
     desktop: games.filter((g) => g.platform === "desktop").length,
-    ios: games.filter((g) => g.platform === "ios").length,
+    mobile: games.filter((g) => g.platform === "mobile").length,
   };
   const groups = [...new Map(games.map((g) => [g.group, { code: g.group, label: g.group_label }])).values()]
     .sort((a, b) => a.code.localeCompare(b.code))
@@ -201,7 +218,7 @@ async function main() {
 
   writeFileSync(OUT, `${JSON.stringify(catalog, null, 2)}\n`);
   console.log(
-    `写出 ${OUT}\n  总计 ${counts.total} · 桌面可玩 ${counts.desktop} · iOS ${counts.ios} · 组 ${groups.length}`,
+    `写出 ${OUT}\n  总计 ${counts.total} · 桌面可玩 ${counts.desktop} · 手机端 ${counts.mobile} · 组 ${groups.length}`,
   );
 }
 

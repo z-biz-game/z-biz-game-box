@@ -18,12 +18,12 @@ print(m.group(1) if m else '')")
 [ "$PKG_VERSION" = "$CONF_VERSION" ] || die "版本漂移 package.json=$PKG_VERSION tauri.conf.json=$CONF_VERSION"
 [ "$PKG_VERSION" = "$CARGO_VERSION" ] || die "版本漂移 package.json=$PKG_VERSION Cargo.toml=$CARGO_VERSION"
 
-# 2. catalog.json 存在且是合法 JSON，桌面游戏数与 ios 数是正数
+# 2. catalog.json 存在且是合法 JSON，桌面游戏数与手机端数是正数
 python3 - <<'PY' || die "catalog.json 结构不合法"
 import json, sys
 c = json.load(open("public/catalog.json"))
 assert c["counts"]["desktop"] > 0, "桌面游戏数为 0"
-assert c["counts"]["desktop"] + c["counts"]["ios"] == c["counts"]["total"]
+assert c["counts"]["desktop"] + c["counts"]["mobile"] == c["counts"]["total"]
 ids = [g["id"] for g in c["games"]]
 assert len(ids) == len(set(ids)), "目录里有重复 id"
 PY
