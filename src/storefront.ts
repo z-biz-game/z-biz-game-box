@@ -2,16 +2,16 @@ import type { Catalog, StorefrontConfig } from "./types";
 
 export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   site_title: "游戏盒子",
-  site_kicker: "z-biz-game · 桌面游戏库",
+  site_kicker: "发现好玩的游戏",
   site_en: "GAME BOX",
-  banner: "网页形态：点「开始游戏」直接在浏览器里玩；手机上可用浏览器菜单「添加到主屏幕」当应用用。",
+  banner: "精选网页与手机游戏，点开即玩；手机浏览器可「添加到主屏幕」当应用用。",
   theme: {
-    paper: "#f4efe3",
-    paper2: "#ebe4d4",
-    ink: "#16130f",
-    inkSoft: "#4a443a",
-    rule: "#2a251d",
-    accent: "#8c2f2f",
+    paper: "#ffffff",
+    paper2: "#f5f5f5",
+    ink: "#333333",
+    inkSoft: "#666666",
+    rule: "#e6e6e6",
+    accent: "#24aa42",
   },
 };
 

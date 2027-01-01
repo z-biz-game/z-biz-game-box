@@ -1,7 +1,7 @@
 'use strict';
 // 盒子网页形态的壳缓存：网络优先，只接管盒子壳自身。
 // /games/** 下的每款游戏各有自己的 sw.js（scope 更窄），这里不抢它们的请求。
-const CACHE = 'game-box-shell-v2';
+const CACHE = 'game-box-shell-v3';
 
 self.addEventListener('install', (ev) => {
   ev.waitUntil(self.skipWaiting());

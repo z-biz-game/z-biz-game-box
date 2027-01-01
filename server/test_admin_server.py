@@ -195,7 +195,7 @@ class AdminServerTest(unittest.TestCase):
         self.req(
             "PUT",
             "/api/admin/config",
-            {"site_title": "游戏盒子", "banner": "网页形态：点「开始游戏」直接在浏览器里玩；手机上可用浏览器菜单「添加到主屏幕」当应用用。", "theme": {"accent": "#8c2f2f"}},
+            {"site_title": "游戏盒子", "banner": "精选网页与手机游戏，点开即玩；手机浏览器可「添加到主屏幕」当应用用。", "theme": {"accent": "#24aa42"}},
             token=token,
         )
 

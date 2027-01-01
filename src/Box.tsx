@@ -164,10 +164,8 @@ export function Box() {
 
   return (
     <>
-      {!tauri && (
-        <div className="preview-banner">
-          {gamesBase ? (config?.banner ?? DEFAULT_STOREFRONT_CONFIG.banner) : "浏览器预览模式：目录可读，下载 / 启动需要桌面应用。"}
-        </div>
+      {!tauri && !gamesBase && (
+        <div className="preview-banner">浏览器预览模式：目录可读，下载 / 启动需要桌面应用。</div>
       )}
       <App
         webHosted={Boolean(gamesBase)}
