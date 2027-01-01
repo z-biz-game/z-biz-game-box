@@ -5,7 +5,7 @@ import { primaryAction } from "../gameAction";
 import { useBox } from "../store";
 import { GameIcon } from "./GameIcon";
 import { GameTile } from "./GameTile";
-import { ArrowLeftIcon, ExternalIcon, PlayIcon } from "./icons";
+import { ArrowLeftIcon, ChevronRightIcon, ExternalIcon, PlayIcon } from "./icons";
 import type { AppProps } from "../appProps";
 import type { Catalog, GameEntry } from "../types";
 
@@ -15,6 +15,7 @@ interface Props extends AppProps {
   compact?: boolean;
   onBack: () => void;
   onOpenDetail: (g: GameEntry) => void;
+  onOpenCategory?: (code: string) => void;
 }
 
 /** 游戏详情页：类似 App Store / Google Play 的商品页，含大图标、主操作、试玩预览、应用信息与同类推荐。 */
@@ -26,6 +27,7 @@ export function GameDetail({
   gamesBase,
   onBack,
   onOpenDetail,
+  onOpenCategory,
   onPlayHosted,
   onInstall,
   onLaunch,
@@ -57,6 +59,7 @@ export function GameDetail({
   const downloadable = game.platform === "desktop";
   const previewUrl = downloadable ? webPlayUrl(game, gamesBase) || game.pages_url : "";
   const secondaryLabel = webHosted ? "GitHub Pages" : "在线试玩";
+  const groupCount = catalog.games.filter((g) => g.group === game.group).length;
 
   const sameGroup = catalog.games.filter((g) => g.id !== game.id && g.group === game.group);
   const related = (sameGroup.length ? sameGroup : catalog.games.filter((g) => g.id !== game.id)).slice(0, 6);
@@ -68,7 +71,14 @@ export function GameDetail({
           <ArrowLeftIcon size={17} />
           返回
         </button>
-        <span className="detail__crumb">{game.group_label}</span>
+        {onOpenCategory ? (
+          <button type="button" className="detail__crumb" onClick={() => onOpenCategory(game.group)}>
+            {game.group_label}
+            <ChevronRightIcon size={12} />
+          </button>
+        ) : (
+          <span className="detail__crumb">{game.group_label}</span>
+        )}
       </div>
 
       <section className="detail__hero">
@@ -77,13 +87,23 @@ export function GameDetail({
           <div className="detail__kicker">
             {game.group_label}
             {game.featured ? " · 编辑推荐" : ""}
+            {record ? <em className="detail__installed">已安装</em> : null}
           </div>
           <h1>{game.display_name}</h1>
           <p className="detail__summary">{game.summary || "暂无简介"}</p>
-          <div className="detail__meta">
-            <span>{downloadable ? "网页游戏" : "手机端（iOS / Android）"}</span>
-            {downloadable ? <span>{(game.size_kb / 1024).toFixed(1)} MB</span> : null}
-            {record ? <span className="detail__installed">已安装</span> : null}
+          <div className="detail__stats">
+            <div>
+              <strong>{downloadable ? "网页游戏" : "手机端"}</strong>
+              <span>平台</span>
+            </div>
+            <div>
+              <strong>{downloadable ? `${(game.size_kb / 1024).toFixed(1)} MB` : "仓库获取"}</strong>
+              <span>体积</span>
+            </div>
+            <div>
+              <strong>{game.group_label}</strong>
+              <span>分类</span>
+            </div>
           </div>
           <div className="detail__actions">
             <button
@@ -147,6 +167,14 @@ export function GameDetail({
               </div>
               {previewLoaded ? (
                 <div className="detail__frame">
+                  <div className="detail__frame-bar" aria-hidden="true">
+                    <span className="detail__frame-dots">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="detail__frame-url">/games/{game.id}/</span>
+                  </div>
                   <iframe src={previewUrl} title={`${game.display_name} 试玩`} loading="lazy" allow="fullscreen; autoplay" />
                 </div>
               ) : (
@@ -176,6 +204,17 @@ export function GameDetail({
                   : " 点「下载到本机」安装后离线可玩，安装完成后按钮会变成「开始游戏」。"
                 : " 手机端游戏没有网页产物，点「仓库链接」到设备上查看仓库与安装说明。"}
             </p>
+            <div className="detail__tags">
+              {onOpenCategory ? (
+                <button type="button" className="chip" onClick={() => onOpenCategory(game.group)}>
+                  {game.group_label}
+                </button>
+              ) : (
+                <span className="chip">{game.group_label}</span>
+              )}
+              <span className="chip">{downloadable ? "网页游戏" : "手机端"}</span>
+              {game.featured ? <span className="chip chip--hot">编辑推荐</span> : null}
+            </div>
           </section>
 
           <section className="detail__panel">
@@ -187,7 +226,7 @@ export function GameDetail({
               </div>
               <div>
                 <dt>平台</dt>
-                <dd>{downloadable ? "网页游戏" : "手机端（iOS / Android）"}</dd>
+                <dd>{downloadable ? "网页游戏 · 桌面 / 手机浏览器" : "手机端（iOS / Android）"}</dd>
               </div>
               {downloadable ? (
                 <div>
@@ -246,6 +285,12 @@ export function GameDetail({
             ) : (
               <p className="detail__muted">暂无同类推荐</p>
             )}
+            {onOpenCategory ? (
+              <button type="button" className="detail__side-more" onClick={() => onOpenCategory(game.group)}>
+                查看「{game.group_label}」全部 {groupCount} 款
+                <ChevronRightIcon size={14} />
+              </button>
+            ) : null}
           </section>
         </aside>
       </div>

@@ -5,6 +5,7 @@ import { filterGames } from "./search";
 import { primaryAction } from "./gameAction";
 import { useBox } from "./store";
 import { useRoute } from "./useRoute";
+import { storyTheme } from "./storyTheme";
 import { useViewMode } from "./useViewMode";
 import { MobileApp } from "./MobileApp";
 import { GameDetail } from "./components/GameDetail";
@@ -12,6 +13,7 @@ import { GameRow } from "./components/GameRow";
 import { GameTile } from "./components/GameTile";
 import { GameIcon } from "./components/GameIcon";
 import {
+  ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   LogoMark,
@@ -50,6 +52,7 @@ function DesktopApp({
   const [searchText, setSearchText] = useState(route.name === "search" ? route.query : "");
   const [rankTab, setRankTab] = useState<RankTab>("desktop");
   const [picksOffset, setPicksOffset] = useState(0);
+  const [heroIndex, setHeroIndex] = useState(0);
   const cfg = config ?? DEFAULT_STOREFRONT_CONFIG;
   const routeQuery = route.name === "search" ? route.query : "";
 
@@ -77,24 +80,34 @@ function DesktopApp({
 
   const desktop = catalog.games.filter((g) => g.platform === "desktop");
   const mobile = catalog.games.filter((g) => g.platform === "mobile");
-  const desktopGroups = catalog.groups
-    .map((g) => ({ ...g, count: desktop.filter((x) => x.group === g.code).length }))
+  const groupStats = catalog.groups
+    .map((g) => {
+      const games = catalog.games.filter((x) => x.group === g.code);
+      const desktopCount = games.filter((x) => x.platform === "desktop").length;
+      const mobileCount = games.length - desktopCount;
+      return { ...g, count: games.length, desktopCount, mobileCount, games };
+    })
     .filter((g) => g.count > 0);
+  const desktopGroups = groupStats.filter((g) => g.desktopCount > 0);
   const installedCount = Object.keys(installed).length;
-  const featured = desktop.find((g) => g.featured) ?? desktop[0];
-  const picksPool = featured ? [featured, ...desktop.filter((g) => g.id !== featured.id)] : desktop;
+  const featuredList = desktop.filter((g) => g.featured);
+  const heroSlides = featuredList.length ? featuredList : desktop.slice(0, 1);
+  const heroGame = heroSlides[heroIndex % Math.max(1, heroSlides.length)];
+  const picksPool = heroGame ? [heroGame, ...desktop.filter((g) => g.id !== heroGame.id)] : desktop;
   const picks = Array.from({ length: Math.min(12, picksPool.length) }, (_, i) => picksPool[(i + picksOffset) % picksPool.length]);
-  const rankList = (rankTab === "desktop" ? desktop : mobile).slice(0, 12);
+  const rankList = (rankTab === "desktop" ? desktop : mobile).slice(0, 8);
   const activeGroup = route.name === "desktop" ? route.group : "";
   const groupFiltered = activeGroup ? desktop.filter((g) => g.group === activeGroup) : desktop;
   const searchQuery = route.name === "search" ? route.query.trim() : "";
   const results = searchQuery ? filterGames(catalog.games, searchQuery) : [];
   const detailGame = route.name === "app" ? catalog.games.find((g) => g.id === route.id) : undefined;
+  const category = route.name === "category" ? groupStats.find((g) => g.code === route.code) : undefined;
+  const storyGroups = desktopGroups.slice(0, 2);
 
-  const heroAction = featured
+  const heroAction = heroGame
     ? primaryAction({
-        game: featured,
-        installed: installed[featured.id],
+        game: heroGame,
+        installed: installed[heroGame.id],
         webHosted,
         onPlayHosted,
         onInstall,
@@ -115,6 +128,10 @@ function DesktopApp({
     const prev = (window.history.state as Record<string, unknown> | null) ?? {};
     window.history.replaceState({ ...prev, scrollY: window.scrollY }, "");
     navigate(`/app/${encodeURIComponent(g.id)}`, { state: { boxDetail: true } });
+  };
+  const openCategory = (code: string) => {
+    navigate(`/category/${encodeURIComponent(code)}`);
+    window.scrollTo({ top: 0 });
   };
   const goSection = (name: "home" | "desktop" | "mobile" | "library") => {
     navigate(name === "home" ? "/" : name === "desktop" ? "/browse/desktop" : name === "mobile" ? "/browse/mobile" : "/library");
@@ -155,6 +172,50 @@ function DesktopApp({
         />
       ))}
     </div>
+  );
+
+  const renderCategoryCards = () => (
+    <div className="cat-grid">
+      {groupStats.map((g) => (
+        <button type="button" key={g.code} className="cat-card" onClick={() => openCategory(g.code)}>
+          <div className="cat-card__icons">
+            {g.games.slice(0, 3).map((game) => (
+              <GameIcon key={game.id} game={game} baseUrl={gamesBase} size={38} />
+            ))}
+          </div>
+          <strong>{g.label}</strong>
+          <span>{g.count} 款游戏</span>
+          <em>
+            {g.desktopCount > 0 && g.mobileCount > 0
+              ? `网页 ${g.desktopCount} · 手机 ${g.mobileCount}`
+              : g.desktopCount > 0
+                ? "网页游戏"
+                : "手机端"}
+          </em>
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderStoryCard = (g: GameEntry, index: number) => (
+    <button
+      type="button"
+      key={g.id}
+      className="story-card"
+      style={{ background: storyTheme(g.id, index) }}
+      onClick={() => runOnDetail(g)}
+    >
+      <div className="story-card__top">
+        <GameIcon game={g} baseUrl={gamesBase} size={54} />
+        <span className="story-card__kicker">{g.featured ? "本周精选" : g.group_label}</span>
+      </div>
+      <h3>{g.display_name}</h3>
+      <p>{g.summary || "暂无简介"}</p>
+      <span className="story-card__foot">
+        查看详情
+        <ChevronRightIcon size={14} />
+      </span>
+    </button>
   );
 
   return (
@@ -220,6 +281,7 @@ function DesktopApp({
               gamesBase={gamesBase}
               onBack={goBack}
               onOpenDetail={runOnDetail}
+              onOpenCategory={openCategory}
               onPlayHosted={onPlayHosted}
               onInstall={onInstall}
               onLaunch={onLaunch}
@@ -242,18 +304,23 @@ function DesktopApp({
             </div>
             {!searchQuery ? (
               <div className="search-blank">
-                <p>输入游戏名称、简介或分类关键词开始搜索，也可以按分组逛逛：</p>
-                <div className="chips">
-                  {desktopGroups.map((g) => (
-                    <button
-                      type="button"
-                      key={g.code}
-                      className="chip"
-                      onClick={() => navigate(`/browse/desktop?group=${encodeURIComponent(g.code)}`)}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
+                <div className="search-suggest">
+                  <h3>热门搜索</h3>
+                  <div className="chips">
+                    {groupStats.map((g) => (
+                      <button type="button" key={g.code} className="chip" onClick={() => onSearchChange(g.label)}>
+                        {g.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="search-suggest">
+                  <h3>分类浏览</h3>
+                  {renderCategoryCards()}
+                </div>
+                <div className="search-suggest">
+                  <h3>热门游戏</h3>
+                  {renderRows(desktop.slice(0, 5))}
                 </div>
               </div>
             ) : results.length === 0 ? (
@@ -269,7 +336,7 @@ function DesktopApp({
           </section>
         ) : route.name === "home" ? (
           <>
-            {featured && heroAction && (
+            {heroGame && heroAction ? (
               <section className="hero">
                 <div className="hero__art" aria-hidden="true">
                   <div className="hero__glow" />
@@ -281,13 +348,13 @@ function DesktopApp({
                         <i />
                       </div>
                       <div className="phone__featured">
-                        <GameIcon game={featured} baseUrl={gamesBase} size={64} />
-                        <strong>{featured.display_name}</strong>
-                        <span>{(featured.size_kb / 1024).toFixed(1)} MB</span>
+                        <GameIcon game={heroGame} baseUrl={gamesBase} size={64} />
+                        <strong>{heroGame.display_name}</strong>
+                        <span>{(heroGame.size_kb / 1024).toFixed(1)} MB</span>
                       </div>
                       <div className="phone__grid">
                         {desktop
-                          .filter((g) => g.id !== featured.id)
+                          .filter((g) => g.id !== heroGame.id)
                           .slice(0, 4)
                           .map((g) => (
                             <div className="phone__app" key={g.id}>
@@ -299,21 +366,20 @@ function DesktopApp({
                     </div>
                   </div>
                   <div className="hero__float">
-                    <GameIcon game={featured} baseUrl={gamesBase} size={36} />
+                    <GameIcon game={heroGame} baseUrl={gamesBase} size={36} />
                     <div>
                       <strong>今日头条</strong>
-                      <span>{featured.group_label}</span>
+                      <span>{heroGame.group_label}</span>
                     </div>
                   </div>
                 </div>
                 <div className="hero__copy">
-                  <div className="hero__kicker">{cfg.site_kicker}</div>
-                  <h1 className="hero__title">
-                    在这里找到
-                    <br />
-                    好玩的游戏
-                  </h1>
-                  <p className="hero__sub">{cfg.banner}</p>
+                  <div className="hero__kicker">
+                    本周精选
+                    {heroSlides.length > 1 ? ` · ${(heroIndex % heroSlides.length) + 1}/${heroSlides.length}` : ""}
+                  </div>
+                  <h1 className="hero__title">{heroGame.display_name}</h1>
+                  <p className="hero__sub">{heroGame.summary || cfg.banner}</p>
                   <div className="hero__stats">
                     <div>
                       <strong>{catalog.counts.total}</strong>
@@ -341,14 +407,45 @@ function DesktopApp({
                     <button
                       type="button"
                       className="wdj-btn wdj-btn--ghost wdj-btn--lg"
-                      onClick={() => runOnDetail(featured)}
+                      onClick={() => runOnDetail(heroGame)}
                     >
                       查看详情
                     </button>
+                    {heroSlides.length > 1 ? (
+                      <div className="hero__nav">
+                        <button
+                          type="button"
+                          className="hero__arrow"
+                          aria-label="上一款精选"
+                          onClick={() => setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
+                        >
+                          <ChevronLeftIcon size={16} />
+                        </button>
+                        <div className="hero__dots">
+                          {heroSlides.map((g, i) => (
+                            <button
+                              key={g.id}
+                              type="button"
+                              className={`hero__dot${i === heroIndex % heroSlides.length ? " is-active" : ""}`}
+                              aria-label={`第 ${i + 1} 款精选：${g.display_name}`}
+                              onClick={() => setHeroIndex(i)}
+                            />
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          className="hero__arrow"
+                          aria-label="下一款精选"
+                          onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
+                        >
+                          <ChevronRightIcon size={16} />
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </section>
-            )}
+            ) : null}
 
             <section className="sec">
               <div className="sec__head">
@@ -384,6 +481,36 @@ function DesktopApp({
 
             <section className="sec">
               <div className="sec__head">
+                <h2 className="sec__title">分类浏览</h2>
+                <span className="sec__extra">{groupStats.length} 个分类</span>
+              </div>
+              {renderCategoryCards()}
+            </section>
+
+            {storyGroups.length ? (
+              <section className="sec">
+                <div className="sec__head">
+                  <h2 className="sec__title">分类精选</h2>
+                  <span className="sec__extra">按分类挑几款值得玩的</span>
+                </div>
+                {storyGroups.map((g, gi) => (
+                  <div className="story-block" key={g.code}>
+                    <div className="story-block__head">
+                      <h3>{g.label}</h3>
+                      <button type="button" className="sec__more" onClick={() => openCategory(g.code)}>
+                        全部 {g.count} 款
+                      </button>
+                    </div>
+                    <div className="story-grid">
+                      {g.games.slice(0, 4).map((game, i) => renderStoryCard(game, gi * 4 + i))}
+                    </div>
+                  </div>
+                ))}
+              </section>
+            ) : null}
+
+            <section className="sec">
+              <div className="sec__head">
                 <div className="sec__tabs">
                   <button
                     type="button"
@@ -408,18 +535,14 @@ function DesktopApp({
                   更多
                 </button>
               </div>
-              <div className="tile-grid tile-grid--rank">
+              <div className="row-list row-list--grid">
                 {rankList.map((g, i) => (
-                  <GameTile
+                  <GameRow
                     key={g.id}
                     game={g}
                     baseUrl={gamesBase}
                     rank={i + 1}
-                    meta={
-                      g.platform === "desktop"
-                        ? `${(g.size_kb / 1024).toFixed(1)} MB`
-                        : "手机端 · 仓库链接"
-                    }
+                    iconSize={58}
                     installed={installed[g.id]}
                     progress={progress[g.id]}
                     webHosted={webHosted}
@@ -427,45 +550,103 @@ function DesktopApp({
                     onPlayHosted={onPlayHosted}
                     onInstall={onInstall}
                     onLaunch={onLaunch}
+                    onUninstall={onUninstall}
                     onOpenOnline={onOpenOnline}
                   />
                 ))}
               </div>
             </section>
 
-            <section className="sec">
-              <div className="sec__head">
-                <h2 className="sec__title">分类浏览</h2>
-                <button type="button" className="sec__more" onClick={() => goSection("desktop")}>
-                  全部 {desktop.length} 款
+            {mobile.length ? (
+              <section className="sec">
+                <div className="sec__head">
+                  <h2 className="sec__title">手机端应用</h2>
+                  <button type="button" className="sec__more" onClick={() => goSection("mobile")}>
+                    全部 {mobile.length} 款
+                  </button>
+                </div>
+                <div className="tile-grid">
+                  {mobile.slice(0, 6).map((g) => (
+                    <GameTile
+                      key={g.id}
+                      game={g}
+                      baseUrl={gamesBase}
+                      meta="手机端 · 仓库链接"
+                      installed={installed[g.id]}
+                      progress={progress[g.id]}
+                      webHosted={webHosted}
+                      onOpenDetail={runOnDetail}
+                      onPlayHosted={onPlayHosted}
+                      onInstall={onInstall}
+                      onLaunch={onLaunch}
+                      onOpenOnline={onOpenOnline}
+                    />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </>
+        ) : route.name === "category" ? (
+          <section className="sec sec--page">
+            <div className="sec__head">
+              <h2 className="sec__title">{category ? category.label : "分类浏览"}</h2>
+              <span className="sec__extra">{category ? `共 ${category.count} 款` : ""}</span>
+            </div>
+            {!category ? (
+              <div className="empty">
+                <p>没有找到这个分类</p>
+                <button type="button" className="wdj-btn wdj-btn--md" onClick={() => goSection("home")}>
+                  回到首页
                 </button>
               </div>
-              <div className="cat-grid">
-                {desktopGroups.map((g) => {
-                  const sample = desktop.filter((x) => x.group === g.code).slice(0, 3);
-                  return (
-                    <button
-                      type="button"
-                      key={g.code}
-                      className="cat-card"
-                      onClick={() => navigate(`/browse/desktop?group=${encodeURIComponent(g.code)}`)}
-                    >
-                      <div className="cat-card__icons">
-                        {sample.map((game) => (
-                          <GameIcon key={game.id} game={game} baseUrl={gamesBase} size={44} />
+            ) : (
+              <>
+                <p className="cat-intro">
+                  {category.desktopCount > 0 && category.mobileCount > 0
+                    ? `网页游戏 ${category.desktopCount} 款 · 手机端 ${category.mobileCount} 款`
+                    : category.desktopCount > 0
+                      ? `网页游戏 ${category.desktopCount} 款，点开即玩`
+                      : `手机端游戏 ${category.mobileCount} 款（iOS / Android），点详情查看仓库与安装说明`}
+                </p>
+                {category.desktopCount > 0 ? (
+                  <>
+                    <div className="subhead">
+                      <h3>网页游戏</h3>
+                      <span>{category.desktopCount} 款</span>
+                    </div>
+                    <div className="tile-grid">
+                      {category.games
+                        .filter((g) => g.platform === "desktop")
+                        .map((g) => (
+                          <GameTile
+                            key={g.id}
+                            game={g}
+                            baseUrl={gamesBase}
+                            installed={installed[g.id]}
+                            progress={progress[g.id]}
+                            webHosted={webHosted}
+                            onOpenDetail={runOnDetail}
+                            onPlayHosted={onPlayHosted}
+                            onInstall={onInstall}
+                            onLaunch={onLaunch}
+                            onOpenOnline={onOpenOnline}
+                          />
                         ))}
-                      </div>
-                      <div className="cat-card__body">
-                        <strong>{g.label}</strong>
-                        <span>{g.count} 款游戏</span>
-                      </div>
-                      <ChevronRightIcon size={18} />
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          </>
+                    </div>
+                  </>
+                ) : null}
+                {category.mobileCount > 0 ? (
+                  <>
+                    <div className="subhead">
+                      <h3>手机端</h3>
+                      <span>{category.mobileCount} 款</span>
+                    </div>
+                    {renderRows(category.games.filter((g) => g.platform === "mobile"))}
+                  </>
+                ) : null}
+              </>
+            )}
+          </section>
         ) : route.name === "desktop" ? (
           <section className="sec sec--page">
             <div className="sec__head">
@@ -483,7 +664,7 @@ function DesktopApp({
                   className={`chip${activeGroup === g.code ? " is-active" : ""}`}
                   onClick={() => setGroup(g.code)}
                 >
-                  {g.label}（{g.count}）
+                  {g.label}（{g.desktopCount}）
                 </button>
               ))}
             </div>
