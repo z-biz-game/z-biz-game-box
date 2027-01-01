@@ -49,12 +49,12 @@ export function GameEntryCard({
       </div>
       <p className="entry__summary">{game.summary}</p>
       <div className="entry__meta">
-        <Tag bordered={false} className="entry__tag">
+        <Tag variant="filled" className="entry__tag">
           {game.group} · {game.group_label}
         </Tag>
         <span className="entry__size">{(game.size_kb / 1024).toFixed(1)} MB</span>
         {game.head && <span className="entry__sha">{game.head.slice(0, 7)}</span>}
-        {stale && <Tag color="gold" bordered={false}>有新版本</Tag>}
+        {stale && <Tag color="gold" variant="filled">有新版本</Tag>}
       </div>
       <div className="entry__actions">
         {installed ? (

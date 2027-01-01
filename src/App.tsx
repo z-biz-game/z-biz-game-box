@@ -4,20 +4,19 @@ import { webIconUrl } from "./catalog";
 import { DEFAULT_STOREFRONT_CONFIG } from "./storefront";
 import { GameEntryCard } from "./components/GameEntryCard";
 import { useBox } from "./store";
+import { useViewMode } from "./useViewMode";
+import { MobileApp } from "./MobileApp";
+import type { AppProps } from "./appProps";
 import type { GameEntry } from "./types";
 
-interface Props {
-  /** 网页 / 手机形态（部署在 zifang002）：桌面游戏改为打开本服务托管的站点，不再「下载到本机」。 */
-  webHosted: boolean;
-  gamesBase: string;
-  onPlayHosted: (g: GameEntry) => void;
-  onInstall: (g: GameEntry) => void;
-  onLaunch: (g: GameEntry) => void;
-  onUninstall: (g: GameEntry) => void;
-  onOpenOnline: (g: GameEntry) => void;
+/** 按屏幕宽度自动分流：小屏走手机版（底部标签栏、单栏卡片），大屏走桌面版（三栏报纸头版）。 */
+export function App(props: AppProps) {
+  const mode = useViewMode();
+  if (mode === "mobile") return <MobileApp {...props} />;
+  return <DesktopApp {...props} />;
 }
 
-export function App({
+function DesktopApp({
   webHosted,
   gamesBase,
   onPlayHosted,
@@ -25,7 +24,7 @@ export function App({
   onLaunch,
   onUninstall,
   onOpenOnline,
-}: Props) {
+}: AppProps) {
   const { catalog, config, installed, progress, loading, error } = useBox();
 
   if (loading) {
@@ -98,7 +97,7 @@ export function App({
                 {featured && (
                   <section className="lead">
                     <div className="lead__body">
-                      <Tag bordered={false} color="volcano">
+                      <Tag variant="filled" color="volcano">
                         今日头条
                       </Tag>
                       <h2 className="lead__title">{featured.display_name}</h2>

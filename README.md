@@ -53,7 +53,7 @@ npm run deploy:zifang002       # 构建 → 上传到 zifang002 → apply k8s �
 - 访问地址：局域网 `http://192.168.31.136:30980/`（手机同 Wi-Fi 直接开）；公网 `https://box.zopc.top/`。
 - 盒子 UI 与各游戏站点同源托管：游戏在 `/games/<id>/`，盒子「开始游戏」在新标签页打开；各游戏站点全部用相对路径，挂在子路径下互不干扰。
 - 盒子自带 PWA 清单（`manifest.webmanifest`）与最小 service worker（`sw.js`，只缓存盒子壳，不拦 `/games/`）—— 手机浏览器菜单「添加到主屏幕」后就是独立应用图标，基线界面离线可开。
-- 手机端 UI 做了窄屏适配（单栏、缩大头版、按钮触控尺寸）。
+- 手机端 UI 自动适配：屏幕宽度 ≤768px 自动切**手机版**（单栏卡片、底部标签栏、大触控按钮），宽屏走**桌面版**（三栏报纸头版）；转屏、缩放或拖动窗口时用 `matchMedia` 实时切换，无需刷新。
 - 部署清单见 `deploy/k8s/game-box.yaml`：复用节点已有的 `z-web-nginx` 镜像（ConfigMap 覆盖 conf.d），静态文件走 hostPath `/home/zifang/data/game-box/www`，NodePort 30980 供局域网，Ingress `box.zopc.top` 走现有泛解析 + frp 隧道（带 `router.priority: "2000"` 防 catchall 抢占）。
 
 ## 移动端 App（Flutter，`mobile/`）
