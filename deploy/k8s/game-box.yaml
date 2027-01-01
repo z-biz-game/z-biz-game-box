@@ -9,6 +9,8 @@
 # 目录结构（由 tools/deploy-zifang002.sh 从本地 build/web 上传）：
 #   www/index.html + assets/ + catalog.json + manifest.webmanifest + sw.js + 图标  ← 盒子 UI
 #   www/games/<id>/...                                                             ← 各游戏站点
+#   /api/  → 反代到宿主机 192.168.31.136:18080 的 game-box-admin（server/admin_server.py，systemd 托管，
+#            状态持久化在 /home/zifang/data/game-box/state/store.json）；用户端 / 与 /admin 仍由 nginx 出静态壳
 #
 # 复用节点上已有的 z-web-nginx 镜像（nginx 1.27-alpine），镜像里烤的 conf.d 被 ConfigMap
 # 整目录覆盖 —— 不用为本站点另建镜像，也不碰平台共用的 z-web-nginx 服务。
@@ -35,6 +37,19 @@ data:
             access_log off;
             default_type text/plain;
             return 200 "ok\n";
+        }
+
+        # 管理端 / 用户端 API：反代到 zifang002 宿主机上的 game-box-admin（systemd，127.0.0.1 之外的节点网卡 18080）
+        location ^~ /api/ {
+            proxy_pass http://192.168.31.136:18080;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_connect_timeout 5s;
+            proxy_read_timeout 30s;
+            client_max_body_size 256k;
         }
 
         # 盒子 UI 的构建产物（带 content hash）

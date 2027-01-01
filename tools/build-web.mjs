@@ -6,7 +6,7 @@
 // 用法: node tools/build-web.mjs
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,6 +33,15 @@ if (!existsSync(join(DIST, "index.html"))) {
   console.error("dist 缺 index.html");
   process.exit(1);
 }
+
+const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+const commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+const buildInfo = {
+  version: pkg.version,
+  commit: (commit.stdout || "").trim() || "unknown",
+  built_at: new Date().toISOString(),
+};
+writeFileSync(join(DIST, "build-info.json"), JSON.stringify(buildInfo, null, 2) + "\n");
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });

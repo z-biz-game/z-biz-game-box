@@ -82,7 +82,26 @@ grep -q 'box.zopc.top' deploy/k8s/game-box.yaml || die "k8s 清单缺 box.zopc.t
 grep -q 'router.priority' deploy/k8s/game-box.yaml || die "Ingress 缺 router.priority（会被 catchall 吃掉）"
 grep -q '"build:web"' package.json || die "package.json 缺 build:web 脚本"
 
+# 9. 管理端 / 用户端拆分：后端服务、/api 反代、/admin 路由、状态门面接线都在
+[ -f server/admin_server.py ] || die "缺 server/admin_server.py"
+[ -f server/store.py ] || die "缺 server/store.py"
+[ -f server/test_admin_server.py ] || die "缺 server/test_admin_server.py"
+grep -q '/api/storefront' server/admin_server.py || die "admin_server.py 没暴露 /api/storefront"
+grep -q '/api/admin/login' server/admin_server.py || die "admin_server.py 没暴露 /api/admin/login"
+grep -q '/api/admin/accounts' server/admin_server.py || die "admin_server.py 没暴露 /api/admin/accounts"
+grep -q 'location \^~ /api/' deploy/k8s/game-box.yaml || die "nginx 缺 /api/ 反代"
+grep -q 'proxy_pass' deploy/k8s/game-box.yaml || die "nginx /api/ 没写 proxy_pass"
+[ -f tools/game-box-admin.service ] || die "缺 tools/game-box-admin.service"
+grep -q 'systemctl restart game-box-admin' tools/deploy-zifang002.sh || die "部署脚本没安装/重启管理端服务"
+[ -f src/admin/AdminApp.tsx ] || die "缺 src/admin/AdminApp.tsx"
+[ -f src/adminApi.ts ] || die "缺 src/adminApi.ts"
+[ -f src/storefront.ts ] || die "缺 src/storefront.ts"
+grep -q 'AdminApp' src/main.tsx || die "main.tsx 没接管理端路由"
+grep -q '/admin' src/main.tsx || die "main.tsx 没按 /admin 分流"
+grep -q 'fetchStorefront' src/Box.tsx || die "Box.tsx 没读管理端门面"
+grep -q 'test:server' package.json || die "package.json 缺 test:server"
+
 if [ "$FAIL" -eq 0 ]; then
-  echo "WIRING OK :: 8 组判据全过"
+  echo "WIRING OK :: 9 组判据全过"
 fi
 exit "$FAIL"

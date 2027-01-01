@@ -1,6 +1,7 @@
 import { Alert, Button, Empty, Spin, Tabs, Tag } from "antd";
 
 import { webIconUrl } from "./catalog";
+import { DEFAULT_STOREFRONT_CONFIG } from "./storefront";
 import { GameEntryCard } from "./components/GameEntryCard";
 import { useBox } from "./store";
 import type { GameEntry } from "./types";
@@ -25,7 +26,7 @@ export function App({
   onUninstall,
   onOpenOnline,
 }: Props) {
-  const { catalog, installed, progress, loading, error } = useBox();
+  const { catalog, config, installed, progress, loading, error } = useBox();
 
   if (loading) {
     return (
@@ -71,9 +72,9 @@ export function App({
   return (
     <div className="paper">
       <header className="masthead">
-        <div className="masthead__kicker">z-biz-game · 桌面游戏库</div>
-        <h1 className="masthead__title">游戏盒子</h1>
-        <div className="masthead__en">GAME BOX</div>
+        <div className="masthead__kicker">{(config ?? DEFAULT_STOREFRONT_CONFIG).site_kicker}</div>
+        <h1 className="masthead__title">{(config ?? DEFAULT_STOREFRONT_CONFIG).site_title}</h1>
+        <div className="masthead__en">{(config ?? DEFAULT_STOREFRONT_CONFIG).site_en}</div>
         <div className="masthead__rule" />
         <div className="masthead__meta">
           <span>第 {catalog.counts.total} 号 · 目录生成于 {catalog.generated_at.slice(0, 10)}</span>

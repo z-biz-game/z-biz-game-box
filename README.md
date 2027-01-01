@@ -56,6 +56,26 @@ npm run deploy:zifang002       # 构建 → 上传到 zifang002 → apply k8s �
 - 手机端 UI 做了窄屏适配（单栏、缩大头版、按钮触控尺寸）。
 - 部署清单见 `deploy/k8s/game-box.yaml`：复用节点已有的 `z-web-nginx` 镜像（ConfigMap 覆盖 conf.d），静态文件走 hostPath `/home/zifang/data/game-box/www`，NodePort 30980 供局域网，Ingress `box.zopc.top` 走现有泛解析 + frp 隧道（带 `router.priority: "2000"` 防 catchall 抢占）。
 
+## 管理端（/admin）与用户端（/）
+
+线上部署分两端，同一个服务、同一份静态壳，按路径分流：
+
+- **用户端** `/`：原来的报纸头版。目录与站点配置改从 `GET /api/storefront` 实时读取（上架 / 排序 / 头条 / 主题色 / 文案改完，刷新或切回浏览器即生效）；接口不可用时回退静态 `catalog.json`。
+- **管理端** `/admin`：口令登录后进入，四块功能：
+  1. **游戏管理**：上架 / 下架、头条（单选）、上下移动排序、编辑展示名 / 简介 / 分组；支持搜索与只看已下架。
+  2. **站点配置**：站名、眉题、英文副题、顶部横幅文案、六个主题色（`#rrggbb`）。
+  3. **部署与状态**：盒子版本 / commit / 构建时间 / 部署时间、目录条数、各网页游戏站点就绪情况（缺站点会列出）、后端主机与运行时长。
+  4. **账号管理**：管理员 / 只读两种角色；新建账号、重置密码、改角色、删除（至少保留一个管理员）、修改自己的密码。只读账号只能查看，写接口返回 403。
+
+**后端**：`server/admin_server.py` + `server/store.py`（纯 Python 标准库，无第三方依赖），在 zifang002 上由 systemd 单元 `game-box-admin` 托管，监听 `0.0.0.0:18080`；k3s 里的 nginx 把 `/api/` 反代到它。数据持久化在 `/home/zifang/data/game-box/state/store.json`（原子写），首次启动自动建 `admin` 账号，初始口令见 `/home/zifang/data/game-box/state/initial-admin-password.txt`，登录后请在「账号管理 → 修改我的密码」里改掉。
+
+```bash
+npm run test:server            # 后端自测（起真实 HTTP 服务走登录与全部写接口）
+npm run deploy:zifang002       # 静态产物 + 后端 + systemd 单元 + k8s 清单一并部署，并做 /api/health 自检
+```
+
+注意：管理端的「部署与状态」只读展示，触发重新部署仍在开发机执行 `npm run deploy:zifang002`（节点上没有 Node 构建工具链）。
+
 ## 发布
 
 ```bash

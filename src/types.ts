@@ -1,5 +1,22 @@
 export type Platform = "desktop" | "mobile";
 
+export interface StorefrontTheme {
+  paper: string;
+  paper2: string;
+  ink: string;
+  inkSoft: string;
+  rule: string;
+  accent: string;
+}
+
+export interface StorefrontConfig {
+  site_title: string;
+  site_kicker: string;
+  site_en: string;
+  banner: string;
+  theme: StorefrontTheme;
+}
+
 export interface GameEntry {
   id: string;
   display_name: string;
@@ -14,6 +31,11 @@ export interface GameEntry {
   git_ref: string;
   bundle_id?: string;
   featured?: boolean;
+}
+
+export interface AdminGame extends GameEntry {
+  published: boolean;
+  order: number;
 }
 
 export interface CatalogGroup {

@@ -1,0 +1,62 @@
+.admin-center {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4efe3;
+  padding: 16px;
+}
+
+.admin-shell {
+  min-height: 100vh;
+  background: #f6f7f9;
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.admin-title {
+  font-size: 16px;
+}
+
+.admin-header__right {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 16px 20px 48px;
+}
+
+.admin-main .ant-tabs-nav {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 680px) {
+  .admin-main {
+    padding: 8px 8px 32px;
+  }
+  .admin-header {
+    padding: 10px 12px;
+  }
+}

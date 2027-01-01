@@ -12,12 +12,15 @@ import {
   uninstallGame,
 } from "./api";
 import { useBox } from "./store";
+import { applyTheme, DEFAULT_STOREFRONT_CONFIG, fetchStorefront } from "./storefront";
 import { allowlistOf, webPlayUrl } from "./catalog";
 import type { Catalog, GameEntry } from "./types";
 
 export function Box() {
   const {
     catalog,
+    config,
+    setConfig,
     setCatalog,
     setRoot,
     setInstalled,
@@ -37,12 +40,22 @@ export function Box() {
 
     (async () => {
       try {
-        const res = await fetch("catalog.json");
-        if (!res.ok) {
-          throw new Error(`目录加载失败 HTTP ${res.status}`);
+        // 网页形态：优先读管理端的实时门面（上架/排序/配置改完即生效）；拿不到再退回静态 catalog.json。
+        const hosted = isTauri() ? null : await fetchStorefront();
+        let catalog: Catalog;
+        if (hosted) {
+          catalog = hosted.catalog;
+          if (!alive) return;
+          setConfig(hosted.config);
+        } else {
+          const res = await fetch("catalog.json");
+          if (!res.ok) {
+            throw new Error(`目录加载失败 HTTP ${res.status}`);
+          }
+          catalog = (await res.json()) as Catalog;
+          if (!alive) return;
+          if (!isTauri()) setConfig(DEFAULT_STOREFRONT_CONFIG);
         }
-        const catalog = (await res.json()) as Catalog;
-        if (!alive) return;
         setCatalog(catalog);
 
         if (isTauri()) {
@@ -63,7 +76,26 @@ export function Box() {
       alive = false;
       unlisten?.();
     };
-  }, [setCatalog, setError, setInstalled, setLoading, setProgress, setRoot]);
+  }, [setCatalog, setConfig, setError, setInstalled, setLoading, setProgress, setRoot]);
+
+  // 配置（主题色 / 标题 / 横幅）变化即套到页面上
+  useEffect(() => {
+    if (config && !tauri) applyTheme(config);
+  }, [config, tauri]);
+
+  // 手机切回浏览器时重新拉一次门面，管理端刚改的上架/配置即时可见
+  useEffect(() => {
+    if (tauri) return;
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible") return;
+      const sf = await fetchStorefront();
+      if (!sf) return;
+      setCatalog(sf.catalog);
+      setConfig(sf.config);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [tauri, setCatalog, setConfig]);
 
   const refreshInstalled = async () => {
     if (!root) return;
@@ -134,9 +166,7 @@ export function Box() {
     <>
       {!tauri && (
         <div className="preview-banner">
-          {gamesBase
-            ? "网页形态：点「开始游戏」直接在浏览器里玩；手机上可用浏览器菜单「添加到主屏幕」当应用用。"
-            : "浏览器预览模式：目录可读，下载 / 启动需要桌面应用。"}
+          {gamesBase ? (config?.banner ?? DEFAULT_STOREFRONT_CONFIG.banner) : "浏览器预览模式：目录可读，下载 / 启动需要桌面应用。"}
         </div>
       )}
       <App
