@@ -11,13 +11,14 @@ interface Props {
   installed?: InstallRecord;
   progress?: InstallProgress;
   webHosted: boolean;
+  onOpenDetail: (g: GameEntry) => void;
   onPlayHosted: (g: GameEntry) => void;
   onInstall: (g: GameEntry) => void;
   onLaunch: (g: GameEntry) => void;
   onOpenOnline: (g: GameEntry) => void;
 }
 
-/** 豌豆荚式图标格子：圆角图标 + 名称 + 绿色小按钮。 */
+/** 豌豆荚式图标格子：点图标 / 名称进详情，绿色按钮直接执行主操作。 */
 export function GameTile({
   game,
   baseUrl,
@@ -27,6 +28,7 @@ export function GameTile({
   installed,
   progress,
   webHosted,
+  onOpenDetail,
   onPlayHosted,
   onInstall,
   onLaunch,
@@ -50,16 +52,17 @@ export function GameTile({
         <button
           type="button"
           className="tile__icon-btn"
-          onClick={action.run}
-          disabled={action.disabled}
-          title={game.display_name}
-          aria-label={game.display_name}
+          onClick={() => onOpenDetail(game)}
+          title={`查看 ${game.display_name} 详情`}
+          aria-label={`查看 ${game.display_name} 详情`}
         >
           <GameIcon game={game} baseUrl={baseUrl} size={rank ? Math.min(iconSize, 64) : iconSize} />
         </button>
       </div>
-      <h3 className="tile__name" title={game.display_name}>
-        {game.display_name}
+      <h3 className="tile__name">
+        <button type="button" className="tile__name-btn" onClick={() => onOpenDetail(game)} title={game.display_name}>
+          {game.display_name}
+        </button>
       </h3>
       {meta ? <p className="tile__meta">{meta}</p> : null}
       <button type="button" className="wdj-btn" onClick={action.run} disabled={action.disabled}>

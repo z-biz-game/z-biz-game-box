@@ -15,6 +15,7 @@ interface Props {
   onLaunch: (g: GameEntry) => void;
   onUninstall: (g: GameEntry) => void;
   onOpenOnline: (g: GameEntry) => void;
+  onOpenDetail?: (g: GameEntry) => void;
 }
 
 /** 列表行卡片：图标 + 名称/分组/简介/体积 + 主次操作，用于搜索、手机端、我的库。 */
@@ -31,6 +32,7 @@ export function GameRow({
   onLaunch,
   onUninstall,
   onOpenOnline,
+  onOpenDetail,
 }: Props) {
   const downloadable = game.platform === "desktop";
   const busy = Boolean(progress && progress.phase !== "完成");
@@ -50,10 +52,21 @@ export function GameRow({
   return (
     <article className="row-card">
       {rank ? <span className="row-card__rank">{rank}</span> : null}
-      <GameIcon game={game} baseUrl={baseUrl} size={iconSize} />
+      <button
+        type="button"
+        className="row-card__icon-btn"
+        onClick={() => onOpenDetail?.(game)}
+        aria-label={`查看 ${game.display_name} 详情`}
+      >
+        <GameIcon game={game} baseUrl={baseUrl} size={iconSize} />
+      </button>
       <div className="row-card__body">
         <div className="row-card__head">
-          <h3>{game.display_name}</h3>
+          <h3>
+            <button type="button" className="row-card__title-btn" onClick={() => onOpenDetail?.(game)}>
+              {game.display_name}
+            </button>
+          </h3>
           <span className="row-card__tag">{game.group_label}</span>
           {stale ? <span className="badge-new">有新版本</span> : null}
         </div>

@@ -1,26 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { DEFAULT_STOREFRONT_CONFIG } from "./storefront";
 import { filterGames } from "./search";
 import { primaryAction } from "./gameAction";
 import { useBox } from "./store";
+import { useRoute } from "./useRoute";
 import { useViewMode } from "./useViewMode";
 import { MobileApp } from "./MobileApp";
+import { GameDetail } from "./components/GameDetail";
 import { GameRow } from "./components/GameRow";
 import { GameTile } from "./components/GameTile";
 import { GameIcon } from "./components/GameIcon";
-import { CloseIcon, LogoMark, PlayIcon, SearchIcon } from "./components/icons";
+import {
+  ChevronRightIcon,
+  CloseIcon,
+  LogoMark,
+  PlayIcon,
+  RefreshIcon,
+  SearchIcon,
+} from "./components/icons";
 import type { AppProps } from "./appProps";
+import type { RouteNav } from "./router";
+import type { GameEntry } from "./types";
 
-type Section = "home" | "desktop" | "mobile" | "library";
 type RankTab = "desktop" | "mobile";
 
-/** 按屏幕宽度自动分流：小屏走手机版，大屏走桌面版（豌豆荚式应用商店布局）。 */
+/** 按屏幕宽度自动分流：小屏走手机版，大屏走桌面版；地址栏路由（/app/<id> 等）两端共用。 */
 export function App(props: AppProps) {
   const mode = useViewMode();
-  if (mode === "mobile") return <MobileApp {...props} />;
-  return <DesktopApp {...props} />;
+  const nav = useRoute();
+  if (mode === "mobile") return <MobileApp {...props} {...nav} />;
+  return <DesktopApp {...props} {...nav} />;
 }
+
+type DesktopProps = AppProps & RouteNav;
 
 function DesktopApp({
   webHosted,
@@ -30,13 +43,20 @@ function DesktopApp({
   onLaunch,
   onUninstall,
   onOpenOnline,
-}: AppProps) {
+  route,
+  navigate,
+}: DesktopProps) {
   const { catalog, config, installed, progress, loading, error } = useBox();
-  const [section, setSection] = useState<Section>("home");
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("");
+  const [searchText, setSearchText] = useState(route.name === "search" ? route.query : "");
   const [rankTab, setRankTab] = useState<RankTab>("desktop");
+  const [picksOffset, setPicksOffset] = useState(0);
   const cfg = config ?? DEFAULT_STOREFRONT_CONFIG;
+  const routeQuery = route.name === "search" ? route.query : "";
+
+  useEffect(() => {
+    if (route.name === "search") setSearchText(route.query);
+    else if (route.name !== "app") setSearchText("");
+  }, [route.name, routeQuery]);
 
   if (loading) {
     return (
@@ -57,15 +77,19 @@ function DesktopApp({
 
   const desktop = catalog.games.filter((g) => g.platform === "desktop");
   const mobile = catalog.games.filter((g) => g.platform === "mobile");
+  const desktopGroups = catalog.groups
+    .map((g) => ({ ...g, count: desktop.filter((x) => x.group === g.code).length }))
+    .filter((g) => g.count > 0);
   const installedCount = Object.keys(installed).length;
   const featured = desktop.find((g) => g.featured) ?? desktop[0];
-  const picks = featured
-    ? [featured, ...desktop.filter((g) => g.id !== featured.id)].slice(0, 12)
-    : desktop.slice(0, 12);
-  const q = query.trim();
-  const results = q ? filterGames(catalog.games, q) : [];
-  const groupFiltered = group ? desktop.filter((g) => g.group === group) : desktop;
+  const picksPool = featured ? [featured, ...desktop.filter((g) => g.id !== featured.id)] : desktop;
+  const picks = Array.from({ length: Math.min(12, picksPool.length) }, (_, i) => picksPool[(i + picksOffset) % picksPool.length]);
   const rankList = (rankTab === "desktop" ? desktop : mobile).slice(0, 12);
+  const activeGroup = route.name === "desktop" ? route.group : "";
+  const groupFiltered = activeGroup ? desktop.filter((g) => g.group === activeGroup) : desktop;
+  const searchQuery = route.name === "search" ? route.query.trim() : "";
+  const results = searchQuery ? filterGames(catalog.games, searchQuery) : [];
+  const detailGame = route.name === "app" ? catalog.games.find((g) => g.id === route.id) : undefined;
 
   const heroAction = featured
     ? primaryAction({
@@ -80,60 +104,38 @@ function DesktopApp({
     : null;
   const heroLabel = heroAction ? (heroAction.label === "下载" ? "下载到本机" : heroAction.label) : "";
 
-  const navItems: { key: Section; label: string }[] = [
+  const navItems: { key: "home" | "desktop" | "mobile" | "library"; label: string }[] = [
     { key: "home", label: "首页" },
     { key: "desktop", label: "网页游戏" },
     { key: "mobile", label: "手机端" },
     { key: "library", label: installedCount ? `我的库（${installedCount}）` : "我的库" },
   ];
 
-  const goSection = (key: Section) => {
-    setSection(key);
-    setQuery("");
+  const runOnDetail = (g: GameEntry) => {
+    const prev = (window.history.state as Record<string, unknown> | null) ?? {};
+    window.history.replaceState({ ...prev, scrollY: window.scrollY }, "");
+    navigate(`/app/${encodeURIComponent(g.id)}`, { state: { boxDetail: true } });
+  };
+  const goSection = (name: "home" | "desktop" | "mobile" | "library") => {
+    navigate(name === "home" ? "/" : name === "desktop" ? "/browse/desktop" : name === "mobile" ? "/browse/mobile" : "/library");
     window.scrollTo({ top: 0 });
   };
+  const goBack = () => {
+    const st = window.history.state as { boxDetail?: boolean } | null;
+    if (st?.boxDetail) window.history.back();
+    else navigate("/");
+  };
+  const setGroup = (code: string) => {
+    navigate(code ? `/browse/desktop?group=${encodeURIComponent(code)}` : "/browse/desktop", { replace: true });
+  };
+  const onSearchChange = (value: string) => {
+    setSearchText(value);
+    const q = value.trim();
+    navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/search", { replace: route.name === "search" });
+  };
+  const isActive = (key: "home" | "desktop" | "mobile" | "library") => route.name === key;
 
-  const renderAllDesktop = () => (
-    <>
-      <div className="chips" role="tablist" aria-label="游戏分组">
-        <button
-          type="button"
-          className={`chip${group === "" ? " is-active" : ""}`}
-          onClick={() => setGroup("")}
-        >
-          全部（{desktop.length}）
-        </button>
-        {catalog.groups.map((g) => (
-          <button
-            type="button"
-            key={g.code}
-            className={`chip${group === g.code ? " is-active" : ""}`}
-            onClick={() => setGroup(g.code)}
-          >
-            {g.label}（{g.count}）
-          </button>
-        ))}
-      </div>
-      <div className="tile-grid">
-        {groupFiltered.map((g) => (
-          <GameTile
-            key={g.id}
-            game={g}
-            baseUrl={gamesBase}
-            installed={installed[g.id]}
-            progress={progress[g.id]}
-            webHosted={webHosted}
-            onPlayHosted={onPlayHosted}
-            onInstall={onInstall}
-            onLaunch={onLaunch}
-            onOpenOnline={onOpenOnline}
-          />
-        ))}
-      </div>
-    </>
-  );
-
-  const renderRows = (list: typeof catalog.games) => (
+  const renderRows = (list: GameEntry[]) => (
     <div className="row-list">
       {list.map((g, i) => (
         <GameRow
@@ -144,6 +146,7 @@ function DesktopApp({
           installed={installed[g.id]}
           progress={progress[g.id]}
           webHosted={webHosted}
+          onOpenDetail={runOnDetail}
           onPlayHosted={onPlayHosted}
           onInstall={onInstall}
           onLaunch={onLaunch}
@@ -166,13 +169,17 @@ function DesktopApp({
             <SearchIcon size={17} />
             <input
               type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              value={searchText}
+              onChange={(e) => onSearchChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") onSearchChange("");
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
               placeholder="搜索游戏名称、简介或分类…"
               aria-label="搜索游戏"
             />
-            {query ? (
-              <button type="button" className="search__clear" onClick={() => setQuery("")} aria-label="清空搜索">
+            {searchText ? (
+              <button type="button" className="search__clear" onClick={() => onSearchChange("")} aria-label="清空搜索">
                 <CloseIcon size={13} />
               </button>
             ) : null}
@@ -193,7 +200,7 @@ function DesktopApp({
               <button
                 type="button"
                 key={item.key}
-                className={`wdj-nav__item${!q && section === item.key ? " is-active" : ""}`}
+                className={`wdj-nav__item${route.name !== "search" && route.name !== "app" && isActive(item.key) ? " is-active" : ""}`}
                 onClick={() => goSection(item.key)}
               >
                 {item.label}
@@ -203,17 +210,56 @@ function DesktopApp({
         </nav>
       </header>
 
-      <main className="wdj-main">
-        {q ? (
-          <section className="sec">
+      <main className={`wdj-main${route.name === "app" ? " wdj-main--detail" : ""}`}>
+        {route.name === "app" ? (
+          detailGame ? (
+            <GameDetail
+              game={detailGame}
+              catalog={catalog}
+              webHosted={webHosted}
+              gamesBase={gamesBase}
+              onBack={goBack}
+              onOpenDetail={runOnDetail}
+              onPlayHosted={onPlayHosted}
+              onInstall={onInstall}
+              onLaunch={onLaunch}
+              onUninstall={onUninstall}
+              onOpenOnline={onOpenOnline}
+            />
+          ) : (
+            <div className="empty">
+              <p>没有找到这款游戏，可能已下架或链接不对</p>
+              <button type="button" className="wdj-btn wdj-btn--md" onClick={() => goSection("home")}>
+                回到首页
+              </button>
+            </div>
+          )
+        ) : route.name === "search" ? (
+          <section className="sec sec--page">
             <div className="sec__head">
-              <h2 className="sec__title">搜索「{q}」</h2>
+              <h2 className="sec__title">{searchQuery ? `搜索「${searchQuery}」` : "搜索游戏"}</h2>
               <span className="sec__extra">共 {results.length} 款</span>
             </div>
-            {results.length === 0 ? (
+            {!searchQuery ? (
+              <div className="search-blank">
+                <p>输入游戏名称、简介或分类关键词开始搜索，也可以按分组逛逛：</p>
+                <div className="chips">
+                  {desktopGroups.map((g) => (
+                    <button
+                      type="button"
+                      key={g.code}
+                      className="chip"
+                      onClick={() => navigate(`/browse/desktop?group=${encodeURIComponent(g.code)}`)}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : results.length === 0 ? (
               <div className="empty">
                 <p>没有找到相关游戏，换个关键词试试</p>
-                <button type="button" className="wdj-btn wdj-btn--md" onClick={() => setQuery("")}>
+                <button type="button" className="wdj-btn wdj-btn--md" onClick={() => onSearchChange("")}>
                   清空搜索
                 </button>
               </div>
@@ -221,7 +267,7 @@ function DesktopApp({
               renderRows(results)
             )}
           </section>
-        ) : section === "home" ? (
+        ) : route.name === "home" ? (
           <>
             {featured && heroAction && (
               <section className="hero">
@@ -295,9 +341,9 @@ function DesktopApp({
                     <button
                       type="button"
                       className="wdj-btn wdj-btn--ghost wdj-btn--lg"
-                      onClick={() => goSection("desktop")}
+                      onClick={() => runOnDetail(featured)}
                     >
-                      浏览全部游戏
+                      查看详情
                     </button>
                   </div>
                 </div>
@@ -307,9 +353,15 @@ function DesktopApp({
             <section className="sec">
               <div className="sec__head">
                 <h2 className="sec__title">编辑推荐</h2>
-                <button type="button" className="sec__more" onClick={() => goSection("desktop")}>
-                  更多
-                </button>
+                <div className="sec__tools">
+                  <button type="button" className="sec__more sec__more--icon" onClick={() => setPicksOffset((o) => o + 12)}>
+                    <RefreshIcon size={14} />
+                    换一换
+                  </button>
+                  <button type="button" className="sec__more" onClick={() => goSection("desktop")}>
+                    更多
+                  </button>
+                </div>
               </div>
               <div className="tile-grid">
                 {picks.map((g) => (
@@ -320,6 +372,7 @@ function DesktopApp({
                     installed={installed[g.id]}
                     progress={progress[g.id]}
                     webHosted={webHosted}
+                    onOpenDetail={runOnDetail}
                     onPlayHosted={onPlayHosted}
                     onInstall={onInstall}
                     onLaunch={onLaunch}
@@ -370,6 +423,7 @@ function DesktopApp({
                     installed={installed[g.id]}
                     progress={progress[g.id]}
                     webHosted={webHosted}
+                    onOpenDetail={runOnDetail}
                     onPlayHosted={onPlayHosted}
                     onInstall={onInstall}
                     onLaunch={onLaunch}
@@ -381,34 +435,90 @@ function DesktopApp({
 
             <section className="sec">
               <div className="sec__head">
-                <h2 className="sec__title">全部网页游戏</h2>
-                <span className="sec__extra">{desktop.length} 款</span>
+                <h2 className="sec__title">分类浏览</h2>
+                <button type="button" className="sec__more" onClick={() => goSection("desktop")}>
+                  全部 {desktop.length} 款
+                </button>
               </div>
-              {renderAllDesktop()}
+              <div className="cat-grid">
+                {desktopGroups.map((g) => {
+                  const sample = desktop.filter((x) => x.group === g.code).slice(0, 3);
+                  return (
+                    <button
+                      type="button"
+                      key={g.code}
+                      className="cat-card"
+                      onClick={() => navigate(`/browse/desktop?group=${encodeURIComponent(g.code)}`)}
+                    >
+                      <div className="cat-card__icons">
+                        {sample.map((game) => (
+                          <GameIcon key={game.id} game={game} baseUrl={gamesBase} size={44} />
+                        ))}
+                      </div>
+                      <div className="cat-card__body">
+                        <strong>{g.label}</strong>
+                        <span>{g.count} 款游戏</span>
+                      </div>
+                      <ChevronRightIcon size={18} />
+                    </button>
+                  );
+                })}
+              </div>
             </section>
           </>
-        ) : section === "desktop" ? (
+        ) : route.name === "desktop" ? (
           <section className="sec sec--page">
             <div className="sec__head">
-              <h2 className="sec__title">网页游戏</h2>
-              <span className="sec__extra">共 {desktop.length} 款</span>
+              <h2 className="sec__title">{activeGroup ? desktopGroups.find((g) => g.code === activeGroup)?.label ?? "网页游戏" : "网页游戏"}</h2>
+              <span className="sec__extra">共 {groupFiltered.length} 款</span>
             </div>
-            {renderAllDesktop()}
+            <div className="chips" role="tablist" aria-label="游戏分组">
+              <button type="button" className={`chip${activeGroup === "" ? " is-active" : ""}`} onClick={() => setGroup("")}>
+                全部（{desktop.length}）
+              </button>
+              {desktopGroups.map((g) => (
+                <button
+                  type="button"
+                  key={g.code}
+                  className={`chip${activeGroup === g.code ? " is-active" : ""}`}
+                  onClick={() => setGroup(g.code)}
+                >
+                  {g.label}（{g.count}）
+                </button>
+              ))}
+            </div>
+            {groupFiltered.length ? (
+              <div className="tile-grid">
+                {groupFiltered.map((g) => (
+                  <GameTile
+                    key={g.id}
+                    game={g}
+                    baseUrl={gamesBase}
+                    installed={installed[g.id]}
+                    progress={progress[g.id]}
+                    webHosted={webHosted}
+                    onOpenDetail={runOnDetail}
+                    onPlayHosted={onPlayHosted}
+                    onInstall={onInstall}
+                    onLaunch={onLaunch}
+                    onOpenOnline={onOpenOnline}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="empty">这个分组暂时没有游戏</div>
+            )}
           </section>
-        ) : section === "mobile" ? (
+        ) : route.name === "mobile" ? (
           <section className="sec sec--page">
             <div className="sec__head">
               <h2 className="sec__title">手机端</h2>
               <span className="sec__extra">共 {mobile.length} 款</span>
             </div>
             <p className="notice">
-              手机端（iOS / Android）专属游戏没有网页产物，这里只做陈列与取用 —— 点「仓库链接」到浏览器里查看仓库与安装说明。
+              手机端（iOS / Android）专属游戏没有网页产物，这里只做陈列与取用 —— 点开详情可看简介，再点「仓库链接」到浏览器里查看仓库与安装说明。
             </p>
-            {mobile.length ? (
-              renderRows(mobile)
-            ) : (
-              <div className="empty">暂时没有手机端游戏</div>
-            )}
+            {mobile.length ? renderRows(mobile) : <div className="empty">暂时没有手机端游戏</div>}
           </section>
         ) : (
           <section className="sec sec--page">

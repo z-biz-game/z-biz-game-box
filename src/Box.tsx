@@ -48,7 +48,7 @@ export function Box() {
           if (!alive) return;
           setConfig(hosted.config);
         } else {
-          const res = await fetch("catalog.json");
+          const res = await fetch("/catalog.json");
           if (!res.ok) {
             throw new Error(`目录加载失败 HTTP ${res.status}`);
           }
