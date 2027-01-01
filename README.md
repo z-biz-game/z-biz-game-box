@@ -3,7 +3,7 @@
 > 游戏盒子 —— 桌面游戏库。像 Steam 一样：挑游戏、下载到本机、直接开玩。
 > 盒子管的是 `z-biz-game` 组织里 98 款桌面可玩的网页游戏；25 款 iOS 专属游戏单列一区陈列。
 
-盒子有三种形态：**桌面应用**（Tauri，装到本机离线玩）、**网页 / 手机形态**（浏览器直接玩，可「添加到主屏幕」当应用）、**目录页**（`npm run dev` 浏览器预览）。
+盒子有四种形态：**桌面应用**（Tauri，装到本机离线玩）、**网页 / 手机形态**（浏览器直接玩，可「添加到主屏幕」当应用）、**移动 App**（Flutter，Android / iOS，内置 WebView 玩，见 `mobile/`）、**目录页**（`npm run dev` 浏览器预览）。
 
 ![tech](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri)
 ![tech](https://img.shields.io/badge/React-19-61DAFB?logo=react)
@@ -55,6 +55,20 @@ npm run deploy:zifang002       # 构建 → 上传到 zifang002 → apply k8s �
 - 盒子自带 PWA 清单（`manifest.webmanifest`）与最小 service worker（`sw.js`，只缓存盒子壳，不拦 `/games/`）—— 手机浏览器菜单「添加到主屏幕」后就是独立应用图标，基线界面离线可开。
 - 手机端 UI 做了窄屏适配（单栏、缩大头版、按钮触控尺寸）。
 - 部署清单见 `deploy/k8s/game-box.yaml`：复用节点已有的 `z-web-nginx` 镜像（ConfigMap 覆盖 conf.d），静态文件走 hostPath `/home/zifang/data/game-box/www`，NodePort 30980 供局域网，Ingress `box.zopc.top` 走现有泛解析 + frp 隧道（带 `router.priority: "2000"` 防 catchall 抢占）。
+
+## 移动端 App（Flutter，`mobile/`）
+
+`mobile/` 是游戏盒子的原生移动用户端（Android + iOS），能力与产品形态的完整说明见 [`mobile/README.md`](mobile/README.md)。
+
+- 连接任意盒子服务（默认 `https://box.zopc.top`，设置里可改局域网地址），启动 / 下拉刷新 / 切回前台时重拉 `GET /api/storefront`，管理端改动即时同步；拉取失败回退本机缓存门面。
+- 四个 Tab：头版（横幅 + 今日头条 + 游戏列表）、全部（搜索 + 分组/平台筛选）、手机端（仓库链接）、设置（服务器地址 / 测试连接 / 管理端入口 / 清缓存）。
+- 网页游戏点「开始游戏」进全屏 WebView 播放器加载 `${base}/games/<id>/`，支持加载进度、失败重试、返回键历史后退与外部浏览器兜底；主题色 / 站名 / 横幅全部由服务端 `config` 驱动。
+- 包名 `top.zopc.game_box`，Android 已加 `INTERNET` 权限与明文 HTTP 放行，iOS 已放开 ATS。本地已通过 `flutter analyze`（0 问题）与 `flutter test`（8 项）；APK / IPA 需在有 Android SDK / Xcode+CocoaPods 的机器上执行 `flutter build apk --release` / `flutter build ios --release`。
+
+```bash
+cd mobile
+flutter pub get && flutter analyze && flutter test
+```
 
 ## 管理端（/admin）与用户端（/）
 
