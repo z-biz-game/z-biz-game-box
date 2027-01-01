@@ -13,6 +13,8 @@ interface Props {
   installed?: InstallRecord;
   progress?: InstallProgress;
   index: number;
+  webHosted: boolean;
+  onPlayHosted: (g: GameEntry) => void;
   onInstall: (g: GameEntry) => void;
   onLaunch: (g: GameEntry) => void;
   onUninstall: (g: GameEntry) => void;
@@ -25,6 +27,8 @@ export function GameEntryCard({
   installed,
   progress,
   index,
+  webHosted,
+  onPlayHosted,
   onInstall,
   onLaunch,
   onUninstall,
@@ -86,24 +90,35 @@ export function GameEntryCard({
           </>
         ) : (
           <>
-            {downloadable && (
-              <Button
-                size="small"
-                type="primary"
-                icon={<CloudDownloadOutlined />}
-                onClick={() => onInstall(game)}
-                disabled={busy}
-              >
-                下载到本机
-              </Button>
-            )}
+            {downloadable &&
+              (webHosted ? (
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<PlayCircleOutlined />}
+                  onClick={() => onPlayHosted(game)}
+                  disabled={busy}
+                >
+                  开始游戏
+                </Button>
+              ) : (
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<CloudDownloadOutlined />}
+                  onClick={() => onInstall(game)}
+                  disabled={busy}
+                >
+                  下载到本机
+                </Button>
+              ))}
             <Button
               size="small"
               icon={<LinkOutlined />}
               onClick={() => onOpenOnline(game)}
               disabled={busy}
             >
-              {downloadable ? "在线试玩" : "仓库链接"}
+              {downloadable ? (webHosted ? "GitHub Pages" : "在线试玩") : "仓库链接"}
             </Button>
           </>
         )}

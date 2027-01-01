@@ -9,6 +9,8 @@ import {
   isStale,
   pickFeatured,
   platformOf,
+  webIconUrl,
+  webPlayUrl,
 } from "../src/catalog.ts";
 import type { Catalog, GameEntry } from "../src/types.ts";
 
@@ -154,5 +156,27 @@ describe("头条与版本判定", () => {
     assert.equal(isStale(game, rec("bbb")), false);
     assert.equal(isStale(g({ head: "" }), rec("")), false);
     assert.equal(isStale(game, undefined), false);
+  });
+
+  it("网页形态开始游戏地址：托管前缀非空指向 /games/<id>/，否则退回 Pages；手机端始终仓库链接", () => {
+    const desktop = g({ id: "z-biz-game-slither-cos", platform: "desktop" });
+    assert.equal(webPlayUrl(desktop, "/games"), "/games/z-biz-game-slither-cos/");
+    assert.equal(webPlayUrl(desktop, "/games/"), "/games/z-biz-game-slither-cos/");
+    assert.equal(webPlayUrl(desktop, "  /games  "), "/games/z-biz-game-slither-cos/");
+    assert.equal(webPlayUrl(desktop, ""), desktop.pages_url);
+    const mobile = g({ id: "z-biz-game-sudoku-cos", platform: "mobile", pages_url: "https://github.com/z-biz-game/z-biz-game-sudoku-cos" });
+    assert.equal(webPlayUrl(mobile, "/games"), mobile.pages_url);
+  });
+
+  it("网页形态图标改走同源 /games/<id>/，无托管前缀或手机端保持原样", () => {
+    const desktop = g({
+      id: "z-biz-game-x-cos",
+      icon_url: "https://z-biz-game.github.io/z-biz-game-x-cos/icons/apple-touch-icon.png",
+    });
+    assert.equal(webIconUrl(desktop, "/games"), "/games/z-biz-game-x-cos/icons/apple-touch-icon.png");
+    assert.equal(webIconUrl(desktop, "/games/"), "/games/z-biz-game-x-cos/icons/apple-touch-icon.png");
+    assert.equal(webIconUrl(desktop, ""), desktop.icon_url);
+    assert.equal(webIconUrl(g({ icon_url: "" }), "/games"), "");
+    assert.equal(webIconUrl(g({ platform: "mobile", icon_url: "https://x/y.png" }), "/games"), "https://x/y.png");
   });
 });

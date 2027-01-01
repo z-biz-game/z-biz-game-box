@@ -1,7 +1,9 @@
 # z-biz-game-box
 
 > 游戏盒子 —— 桌面游戏库。像 Steam 一样：挑游戏、下载到本机、直接开玩。
-> 盒子管的是 `z-biz-game` 组织里 97 款桌面可玩的网页游戏；29 款 iOS 专属游戏单列一区陈列。
+> 盒子管的是 `z-biz-game` 组织里 98 款桌面可玩的网页游戏；25 款 iOS 专属游戏单列一区陈列。
+
+盒子有三种形态：**桌面应用**（Tauri，装到本机离线玩）、**网页 / 手机形态**（浏览器直接玩，可「添加到主屏幕」当应用）、**目录页**（`npm run dev` 浏览器预览）。
 
 ![tech](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri)
 ![tech](https://img.shields.io/badge/React-19-61DAFB?logo=react)
@@ -38,6 +40,21 @@ npm run dev            # 浏览器预览（目录可读，下载/启动需要桌
 npm run tauri dev      # 桌面应用
 npm run ci             # 全部门禁：wiring-check + typecheck + test + build
 ```
+
+## 网页 / 手机形态
+
+同一份前端源码还能构建成纯静态站点，部署到 zifang002 的 k3s（命名空间 `z-game`）：
+
+```bash
+npm run build:web              # build/web/ = 盒子 UI + /games/<id>/ 全部 98 款游戏站点
+npm run deploy:zifang002       # 构建 → 上传到 zifang002 → apply k8s 清单 → 自检
+```
+
+- 访问地址：局域网 `http://192.168.31.136:30980/`（手机同 Wi-Fi 直接开）；公网 `https://box.zopc.top/`。
+- 盒子 UI 与各游戏站点同源托管：游戏在 `/games/<id>/`，盒子「开始游戏」在新标签页打开；各游戏站点全部用相对路径，挂在子路径下互不干扰。
+- 盒子自带 PWA 清单（`manifest.webmanifest`）与最小 service worker（`sw.js`，只缓存盒子壳，不拦 `/games/`）—— 手机浏览器菜单「添加到主屏幕」后就是独立应用图标，基线界面离线可开。
+- 手机端 UI 做了窄屏适配（单栏、缩大头版、按钮触控尺寸）。
+- 部署清单见 `deploy/k8s/game-box.yaml`：复用节点已有的 `z-web-nginx` 镜像（ConfigMap 覆盖 conf.d），静态文件走 hostPath `/home/zifang/data/game-box/www`，NodePort 30980 供局域网，Ingress `box.zopc.top` 走现有泛解析 + frp 隧道（带 `router.priority: "2000"` 防 catchall 抢占）。
 
 ## 发布
 

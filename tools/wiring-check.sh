@@ -68,7 +68,21 @@ assert "port: 5287" in vite, "vite 端口与 devUrl 不一致"
 assert not conf["bundle"]["createUpdaterArtifacts"], "本仓没有签名私钥，不能开 updater 产物"
 PY
 
+# 8. 网页 / 手机形态：PWA 清单、托管前缀接线、构建/部署脚本与 k8s 清单都在
+[ -f public/manifest.webmanifest ] || die "缺 public/manifest.webmanifest"
+[ -f public/sw.js ] || die "缺 public/sw.js"
+grep -q 'rel="manifest"' index.html || die "index.html 没接 manifest"
+grep -q 'VITE_GAMES_BASE' src/Box.tsx || die "Box.tsx 没读 VITE_GAMES_BASE"
+grep -q 'webPlayUrl' src/Box.tsx || die "Box.tsx 开始游戏没走 webPlayUrl"
+grep -q 'VITE_GAMES_BASE' tools/build-web.mjs || die "build-web.mjs 没设 VITE_GAMES_BASE"
+[ -f tools/build-sites.mjs ] || die "缺 tools/build-sites.mjs"
+[ -f tools/deploy-zifang002.sh ] || die "缺 tools/deploy-zifang002.sh"
+[ -f deploy/k8s/game-box.yaml ] || die "缺 deploy/k8s/game-box.yaml"
+grep -q 'box.zopc.top' deploy/k8s/game-box.yaml || die "k8s 清单缺 box.zopc.top 域名"
+grep -q 'router.priority' deploy/k8s/game-box.yaml || die "Ingress 缺 router.priority（会被 catchall 吃掉）"
+grep -q '"build:web"' package.json || die "package.json 缺 build:web 脚本"
+
 if [ "$FAIL" -eq 0 ]; then
-  echo "WIRING OK :: 7 组判据全过"
+  echo "WIRING OK :: 8 组判据全过"
 fi
 exit "$FAIL"

@@ -12,7 +12,7 @@ import {
   uninstallGame,
 } from "./api";
 import { useBox } from "./store";
-import { allowlistOf } from "./catalog";
+import { allowlistOf, webPlayUrl } from "./catalog";
 import type { Catalog, GameEntry } from "./types";
 
 export function Box() {
@@ -27,6 +27,9 @@ export function Box() {
     setLoading,
     root,
   } = useBox();
+
+  const tauri = isTauri();
+  const gamesBase = tauri ? "" : (import.meta.env.VITE_GAMES_BASE ?? "").trim();
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -120,14 +123,26 @@ export function Box() {
     }
   };
 
+  // 网页 / 手机形态：优先打开本服务托管的游戏站点（/games/<id>/），没托管就退回 Pages。
+  const handlePlayHosted = (g: GameEntry) => {
+    const url = webPlayUrl(g, gamesBase);
+    if (!url) return;
+    window.open(url, "_blank");
+  };
+
   return (
     <>
-      {!isTauri() && (
+      {!tauri && (
         <div className="preview-banner">
-          浏览器预览模式：目录可读，下载 / 启动需要桌面应用。
+          {gamesBase
+            ? "网页形态：点「开始游戏」直接在浏览器里玩；手机上可用浏览器菜单「添加到主屏幕」当应用用。"
+            : "浏览器预览模式：目录可读，下载 / 启动需要桌面应用。"}
         </div>
       )}
       <App
+        webHosted={Boolean(gamesBase)}
+        gamesBase={gamesBase}
+        onPlayHosted={handlePlayHosted}
         onInstall={handleInstall}
         onLaunch={handleLaunch}
         onUninstall={handleUninstall}

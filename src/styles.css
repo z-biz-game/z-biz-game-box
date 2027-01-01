@@ -239,3 +239,49 @@ body {
     font-size: 46px;
   }
 }
+
+/* 手机浏览器：单栏、报头收窄、头条上图下字，按钮可换行 */
+@media (max-width: 680px) {
+  .paper {
+    padding: 16px 14px 48px;
+  }
+  .preview-banner {
+    padding: 8px 14px;
+  }
+  .masthead__title {
+    font-size: 36px;
+    letter-spacing: 0.1em;
+  }
+  .masthead__en {
+    font-size: 12px;
+    letter-spacing: 0.42em;
+  }
+  .masthead__meta {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .lead {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .lead__icon {
+    width: 100%;
+    height: 180px;
+    object-fit: contain;
+  }
+  .lead__title {
+    font-size: 26px;
+  }
+  .lead__summary {
+    font-size: 14.5px;
+  }
+  .columns {
+    column-count: 1;
+    column-rule: none;
+  }
+  .entry__title {
+    font-size: 17px;
+  }
+}

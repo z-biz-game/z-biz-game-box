@@ -10,3 +10,6 @@ src-tauri/gen
 # Rust target / 前端 node_modules / Python 缓存。
 target/
 node_modules/
+
+# 网页形态产物（build/web = 盒子 UI + 98 款游戏站点，npm run build:web 生成）
+build/

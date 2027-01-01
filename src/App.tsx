@@ -1,17 +1,30 @@
 import { Alert, Button, Empty, Spin, Tabs, Tag } from "antd";
 
+import { webIconUrl } from "./catalog";
 import { GameEntryCard } from "./components/GameEntryCard";
 import { useBox } from "./store";
 import type { GameEntry } from "./types";
 
 interface Props {
+  /** 网页 / 手机形态（部署在 zifang002）：桌面游戏改为打开本服务托管的站点，不再「下载到本机」。 */
+  webHosted: boolean;
+  gamesBase: string;
+  onPlayHosted: (g: GameEntry) => void;
   onInstall: (g: GameEntry) => void;
   onLaunch: (g: GameEntry) => void;
   onUninstall: (g: GameEntry) => void;
   onOpenOnline: (g: GameEntry) => void;
 }
 
-export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
+export function App({
+  webHosted,
+  gamesBase,
+  onPlayHosted,
+  onInstall,
+  onLaunch,
+  onUninstall,
+  onOpenOnline,
+}: Props) {
   const { catalog, installed, progress, loading, error } = useBox();
 
   if (loading) {
@@ -45,6 +58,8 @@ export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
         index={i + 1}
         installed={installed[g.id]}
         progress={progress[g.id]}
+        webHosted={webHosted}
+        onPlayHosted={onPlayHosted}
         onInstall={onInstall}
         onLaunch={onLaunch}
         onUninstall={onUninstall}
@@ -62,7 +77,11 @@ export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
         <div className="masthead__rule" />
         <div className="masthead__meta">
           <span>第 {catalog.counts.total} 号 · 目录生成于 {catalog.generated_at.slice(0, 10)}</span>
-          <span>本机已装 {installedCount} 款 · 可下载 {catalog.counts.desktop} 款 · 手机端 {catalog.counts.mobile} 款</span>
+          <span>
+            {webHosted
+              ? `网页形态 · 可直接玩 ${catalog.counts.desktop} 款 · 手机端 ${catalog.counts.mobile} 款`
+              : `本机已装 ${installedCount} 款 · 可下载 ${catalog.counts.desktop} 款 · 手机端 ${catalog.counts.mobile} 款`}
+          </span>
         </div>
       </header>
 
@@ -91,12 +110,18 @@ export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
                           <Button type="primary" onClick={() => onLaunch(featured)}>
                             开始游戏
                           </Button>
+                        ) : webHosted ? (
+                          <Button type="primary" onClick={() => onPlayHosted(featured)}>
+                            开始游戏
+                          </Button>
                         ) : (
                           <Button type="primary" onClick={() => onInstall(featured)}>
                             下载到本机
                           </Button>
                         )}
-                        <Button onClick={() => onOpenOnline(featured)}>在线试玩</Button>
+                        <Button onClick={() => onOpenOnline(featured)}>
+                          {webHosted ? "GitHub Pages" : "在线试玩"}
+                        </Button>
                       </div>
                       {progress[featured.id] && (
                         <div className="lead__progress">
@@ -105,7 +130,7 @@ export function App({ onInstall, onLaunch, onUninstall, onOpenOnline }: Props) {
                       )}
                     </div>
                     {featured.icon_url && (
-                      <img className="lead__icon" src={featured.icon_url} alt={featured.display_name} />
+                      <img className="lead__icon" src={webIconUrl(featured, gamesBase)} alt={featured.display_name} />
                     )}
                   </section>
                 )}

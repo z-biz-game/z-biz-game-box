@@ -13,7 +13,10 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "catalog": "node tools/build-catalog.mjs",
     "ci": "bash tools/wiring-check.sh && npm run typecheck && npm test && npm run build",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\""
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
+    "sites": "node tools/build-sites.mjs",
+    "build:web": "node tools/build-web.mjs",
+    "deploy:zifang002": "bash tools/deploy-zifang002.sh"
   },
   "dependencies": {
     "@ant-design/icons": "^6.0.0",

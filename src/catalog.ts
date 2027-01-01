@@ -50,3 +50,23 @@ export function pickFeatured(games: GameEntry[]): GameEntry | undefined {
   const desktop = games.filter((g) => g.platform === "desktop");
   return desktop.find((g) => g.featured) ?? desktop[0];
 }
+
+/**
+ * 网页形态下「开始游戏」的地址。
+ * 部署方托管了游戏站点时传相对路径（VITE_GAMES_BASE，例如 /games），指向本机所见的
+ * /games/<id>/；否则退回 GitHub Pages。手机端游戏没有网页产物，始终给仓库链接。
+ */
+export function webPlayUrl(game: GameEntry, gamesBase: string): string {
+  if (game.platform !== "desktop") return game.pages_url;
+  const base = gamesBase.trim().replace(/\/+$/, "");
+  if (!base) return game.pages_url;
+  return `${base}/${game.id}/`;
+}
+
+export function webIconUrl(game: GameEntry, gamesBase: string): string {
+  if (game.platform !== "desktop" || !game.icon_url) return game.icon_url;
+  if (!game.icon_url.startsWith(game.pages_url)) return game.icon_url;
+  const base = gamesBase.trim().replace(/\/+$/, "");
+  if (!base) return game.icon_url;
+  return `${base}/${game.id}/${game.icon_url.slice(game.pages_url.length)}`;
+}

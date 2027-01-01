@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "游戏盒子 · GAME BOX",
+  "short_name": "游戏盒子",
+  "description": "z-biz-game 组织的游戏库：网页形态打开就能玩，手机上可添加到主屏幕当应用用。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4efe3",
+  "theme_color": "#f4efe3",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "box-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "box-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "box-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
